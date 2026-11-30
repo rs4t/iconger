@@ -8,7 +8,7 @@ Change the icons of the apps pinned to your Windows 10/11 taskbar.
 
 [![Iconger's icon editor: Firefox's current icon next to a recoloured new one, colour sliders, and icons to choose from](assets/screenshot.png)](https://iconger.egorz.com/)
 
-- **About 20,000 ready-made icons.** Every app gets matches from seven free icon libraries in different styles (full-colour logos, macOS-like, Windows-Fluent-like, flat, neon, brand tiles), searched by the app's name. Only the icons you look at are downloaded, and they're cached.
+- **About 20,000 ready-made icons.** Every app gets matches from seven free icon libraries in different styles (full-colour logos, macOS-like, Windows-Fluent-like, flat, neon, brand tiles), searched by the app's name. Pick one style to keep every app matching, or browse a whole pack. Only the icons you look at are downloaded, and they're cached.
 - **The app's own alternatives**, e.g. Firefox ships about 15 icons inside `firefox.exe`.
 - **Your own files**: `.png` / `.jpg` / `.ico` / `.exe` / `.dll`, or drag and drop.
 - **Brand logos on any background**: Simple Icons logos sit on a square or round tile in any colour, or on no tile at all (then the logo takes the colour).

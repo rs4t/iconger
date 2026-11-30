@@ -15,28 +15,42 @@ void LibrarySearch::EnsureIndex()
             m_indexLoading = false;
             if (ok) m_index = index;
             else m_indexError = err;
-            m_ran.clear();
+            m_ran = {};
             Run();
         };
     });
 }
 
-void LibrarySearch::Search(const std::vector<std::string>& queries)
+void LibrarySearch::Search(const std::vector<std::string>& queries, int style, size_t browseCount)
 {
-    m_wanted = queries;
+    m_wanted = { queries, style, browseCount };
     Run();
 }
 
 void LibrarySearch::Run()
 {
-    if (!m_index || m_wanted.empty() || m_wanted == m_ran) return;
+    if (!m_index || m_wanted.queries.empty() || m_wanted == m_ran) return;
+    // "Show more" while browsing: the same list, longer. Keep the tiles already there.
+    const bool more = m_wanted.Browsing() && m_ran.Browsing() && m_wanted.style == m_ran.style &&
+                      m_wanted.browseCount > m_ran.browseCount && !m_tiles.empty();
     m_ran = m_wanted;
-    ++m_gen; // results still downloading for the old query are dropped
-    m_inFlight = 0;
-    m_tiles.clear();
-    for (auto& hit : m_index->Search(m_wanted, 36)) {
+    std::vector<LibraryIcon> hits;
+    if (m_wanted.Browsing()) {
+        hits = m_index->All((IconLibrary)m_wanted.style);
+        m_browseTotal = hits.size();
+        if (hits.size() > m_wanted.browseCount) hits.resize(m_wanted.browseCount);
+    } else {
+        m_browseTotal = 0;
+        hits = m_index->Search(m_wanted.queries, 36, 6, m_wanted.style);
+    }
+    if (!more) {
+        ++m_gen; // results still downloading for the old query are dropped
+        m_inFlight = 0;
+        m_tiles.clear();
+    }
+    for (size_t i = m_tiles.size(); i < hits.size(); ++i) {
         Tile t;
-        t.icon = std::move(hit);
+        t.icon = std::move(hits[i]);
         m_tiles.push_back(std::move(t));
     }
 }
@@ -44,8 +58,9 @@ void LibrarySearch::Run()
 void LibrarySearch::Clear()
 {
     m_tiles.clear();
-    m_ran.clear();
-    m_wanted.clear();
+    m_ran = {};
+    m_wanted = {};
+    m_browseTotal = 0;
     m_inFlight = 0;
     ++m_gen;
 }
@@ -62,7 +77,7 @@ void LibrarySearch::Pump(int thumbSize)
 {
     if (thumbSize != m_thumbSize) { // DPI change: thumbnails were rendered for the old size
         m_thumbSize = thumbSize;
-        m_ran.clear();
+        m_ran = {};
         Run();
     }
     for (size_t i = 0; i < m_tiles.size() && m_inFlight < 8; ++i) {

@@ -83,6 +83,7 @@ inline float S(float px) { return px * Scale(); }
 #define ICON_PACKAGE        "\uE129"
 #define ICON_POWER          "\uE140"
 #define ICON_CHEVRON_RIGHT  "\uE06F"
+#define ICON_CHEVRON_DOWN   "\uE06D"
 #define ICON_CODE           "\uE206"
 #define ICON_ROTATE_CCW     "\uE148"
 #define ICON_ARCHIVE        "\uE041"

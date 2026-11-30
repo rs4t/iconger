@@ -152,6 +152,8 @@ private:
 
     // online icon libraries
     void SearchLibraries();
+    void SetIconStyle(int lib); // an IconLibrary to keep to, -1 = all; remembered
+    void DrawStyleChips();
     void DrawTaskbarPreview(float width);
     void DrawRestorePage();
     void DrawSettingsPage();
@@ -185,6 +187,8 @@ private:
     LibrarySearch m_library{ m_jobs };
     char m_libQuery[128] = {};
     double m_libEditTime = -1;         // last keystroke in the search box (debounce)
+    static constexpr size_t kBrowsePage = 120;
+    size_t m_libBrowse = kBrowsePage;  // browsing a whole style: how many icons are listed
 
     bool m_openConfirm = false;
     bool m_openRestoreAll = false;

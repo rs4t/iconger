@@ -32,6 +32,8 @@ void Settings::Load()
     GetPrivateProfileStringW(L"iconger", L"lastSeenVersion", L"", buf, (DWORD)std::size(buf), SettingsFile().c_str());
     lastSeenVersion = buf;
     unpinnedIcons     = ReadBool(L"unpinnedIcons", unpinnedIcons);
+    GetPrivateProfileStringW(L"iconger", L"iconStyle", L"", buf, (DWORD)std::size(buf), SettingsFile().c_str());
+    iconStyle = buf;
 }
 
 void Settings::Save() const
@@ -45,4 +47,5 @@ void Settings::Save() const
     WritePrivateProfileStringW(L"iconger", L"skippedVersion", skippedVersion.c_str(), SettingsFile().c_str());
     WritePrivateProfileStringW(L"iconger", L"lastSeenVersion", lastSeenVersion.c_str(), SettingsFile().c_str());
     WriteBool(L"unpinnedIcons", unpinnedIcons);
+    WritePrivateProfileStringW(L"iconger", L"iconStyle", iconStyle.c_str(), SettingsFile().c_str());
 }

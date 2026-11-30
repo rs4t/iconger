@@ -123,6 +123,18 @@ const char* LibraryName(IconLibrary lib)
     }
 }
 
+int LibraryFromName(const std::string& text)
+{
+    const std::string q = NormalizeName(text);
+    if (q.empty()) return -1;
+    for (int i = 0; i < (int)IconLibrary::Count; ++i) {
+        const std::string full = LibraryName((IconLibrary)i);
+        const std::string firstWord = full.substr(0, full.find(' ')); // "Dashboard", "Simple"
+        if (q == NormalizeName(full) || q == NormalizeName(firstWord)) return i;
+    }
+    return -1;
+}
+
 std::string LibraryIcon::Url() const
 {
     switch (lib) {
@@ -319,8 +331,20 @@ bool IconIndex::Load(std::string& error)
     return !m_icons.empty();
 }
 
-std::vector<LibraryIcon> IconIndex::Search(const std::vector<std::string>& queries, size_t limit, size_t perLibrary) const
+std::vector<LibraryIcon> IconIndex::All(IconLibrary lib) const
 {
+    std::vector<LibraryIcon> out;
+    for (const LibraryIcon& ic : m_icons)
+        if (ic.lib == lib) out.push_back(ic);
+    std::sort(out.begin(), out.end(), [](const LibraryIcon& a, const LibraryIcon& b) {
+        return _stricmp(a.name.c_str(), b.name.c_str()) < 0; });
+    return out;
+}
+
+std::vector<LibraryIcon> IconIndex::Search(const std::vector<std::string>& queries, size_t limit, size_t perLibrary,
+                                           int onlyLib) const
+{
+    if (onlyLib >= 0) perLibrary = limit; // one style: no need to share the space
     std::vector<std::string> qs;
     for (const auto& q : queries) {
         std::string n = NormalizeName(q);
@@ -332,6 +356,7 @@ std::vector<LibraryIcon> IconIndex::Search(const std::vector<std::string>& queri
     std::vector<Hit> hits;
     for (size_t i = 0; i < m_icons.size(); ++i) {
         const LibraryIcon& ic = m_icons[i];
+        if (onlyLib >= 0 && (int)ic.lib != onlyLib) continue;
         std::string name = NormalizeName(ic.name);
         std::string base = NormalizeName(StripVariant(ic.name));
         int best = 0;

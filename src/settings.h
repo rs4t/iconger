@@ -12,6 +12,7 @@ struct Settings {
     std::wstring skippedVersion;    // "Skip this version" in the update dialog: don't ask for it at startup
     std::wstring lastSeenVersion;   // "What's new" is shown once after every update
     bool unpinnedIcons     = false; // EXPERIMENTAL: custom icons for running apps that aren't pinned
+    std::wstring iconStyle;         // icon library to keep to ("Candy"), empty = all styles
 
     void Load();
     void Save() const;

@@ -20,6 +20,9 @@ enum class IconLibrary {
     Count
 };
 const char* LibraryName(IconLibrary lib);
+/// The library a search text names ("Candy", "simple icons", "dashboard"), or -1.
+/// Whole names only, so typing "cand" on the way to "candle" doesn't switch styles.
+int LibraryFromName(const std::string& text);
 
 struct LibraryIcon {
     IconLibrary lib = IconLibrary::Dashboard;
@@ -48,7 +51,11 @@ public:
 
     /// Best matches for any of the queries (app name, exe name, search text), best first,
     /// at most perLibrary from any one library so every style gets a look-in.
-    std::vector<LibraryIcon> Search(const std::vector<std::string>& queries, size_t limit, size_t perLibrary = 6) const;
+    /// onlyLib >= 0 (an IconLibrary): matches from that library alone, up to `limit`.
+    std::vector<LibraryIcon> Search(const std::vector<std::string>& queries, size_t limit, size_t perLibrary = 6,
+                                    int onlyLib = -1) const;
+    /// Every icon of one library, by name (to browse a whole style).
+    std::vector<LibraryIcon> All(IconLibrary lib) const;
 
     // Parsers, public for tests.
     static std::vector<LibraryIcon> ParseDashboardTree(const std::string& json);

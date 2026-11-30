@@ -275,6 +275,7 @@ void App::OpenEditor(int index)
     m_tab = ownIcons || m_settings.onlineLibraries ? SourceTab::ThisApp : SourceTab::File;
     strncpy_s(m_libQuery, WideToUtf8(sc.displayName).c_str(), _TRUNCATE);
     m_libEditTime = -1;
+    m_libBrowse = kBrowsePage;
     m_library.Clear();
     if (m_settings.onlineLibraries) m_library.EnsureIndex();
     SearchLibraries();

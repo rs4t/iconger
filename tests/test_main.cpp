@@ -298,6 +298,18 @@ static void TestIconLibraries()
     auto ff = idx.Search({ "firefox" }, 5);
     CHECK(ff.size() == 2 && ff[0].name == "firefox");          // plain before -dark variant
 
+    // one style only (issue #1): matches from that library alone, and its whole list
+    auto papOnly = idx.Search({ "Obsidian" }, 10, 6, (int)IconLibrary::Papirus);
+    CHECK(papOnly.size() == 2);
+    for (const auto& h : papOnly) CHECK(h.lib == IconLibrary::Papirus);
+    auto all = idx.All(IconLibrary::Papirus);
+    CHECK(all.size() == 2 && all[0].name == "md.obsidian.Obsidian" && all[1].name == "obsidian"); // by name
+    CHECK(idx.All(IconLibrary::Candy).empty());
+    CHECK(LibraryFromName("Candy") == (int)IconLibrary::Candy);
+    CHECK(LibraryFromName("simple icons") == (int)IconLibrary::SimpleIcons);
+    CHECK(LibraryFromName("Dashboard") == (int)IconLibrary::Dashboard);
+    CHECK(LibraryFromName("cand") == -1 && LibraryFromName("Firefox") == -1 && LibraryFromName("") == -1);
+
     Image svg;
     CHECK(RenderSvg(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect x="0" y="0" width="10" height="10" fill="#ff0000"/></svg>)", 32, svg));
     CHECK(svg.w == 32 && svg.rgba[(16 * 32 + 16) * 4] > 240 && svg.rgba[(16 * 32 + 16) * 4 + 3] == 255);

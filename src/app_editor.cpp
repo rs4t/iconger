@@ -411,11 +411,51 @@ void App::DrawSourceCard()
 void App::SearchLibraries()
 {
     if (m_editing < 0 || !m_settings.onlineLibraries) return;
+    const PinnedShortcut& sc = m_entries[m_editing].sc;
+    // Typing a style's name ("Candy") picks that style and lists all of it. Not for the app's
+    // own name, which the box starts with (an app may be called "Fluent").
+    int named = LibraryFromName(m_libQuery);
+    if (named >= 0 && m_libQuery != U8(sc.displayName)) {
+        m_libQuery[0] = '\0';
+        SetIconStyle(named); // searches again
+        return;
+    }
     std::vector<std::string> queries = { m_libQuery };
     // for the default query also try the exe name ("Code.exe" for Visual Studio Code)
-    const PinnedShortcut& sc = m_entries[m_editing].sc;
     if (queries[0] == U8(sc.displayName) && !sc.targetPath.empty()) queries.push_back(U8(FileStem(sc.targetPath)));
-    m_library.Search(queries);
+    m_library.Search(queries, LibraryFromName(U8(m_settings.iconStyle)), m_libBrowse);
+}
+
+void App::SetIconStyle(int lib)
+{
+    m_settings.iconStyle = lib < 0 ? L"" : Utf8ToWide(LibraryName((IconLibrary)lib));
+    m_settings.Save();
+    m_libBrowse = kBrowsePage;
+    SearchLibraries();
+}
+
+// "All styles · Dashboard Icons · WhiteSur · ...": keep to one icon library (issue #1), so every
+// app can get an icon in the same style. The choice is remembered across apps.
+void App::DrawStyleChips()
+{
+    const int current = LibraryFromName(U8(m_settings.iconStyle));
+    ImGui::PushID("styles");
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(9), S(4)));
+    ImGui::PushFont(nullptr, fontSmall);
+    int pick = -2;
+    for (int lib = -1; lib < (int)IconLibrary::Count; ++lib) {
+        const char* label = lib < 0 ? "All styles" : LibraryName((IconLibrary)lib);
+        if (lib >= 0) { // wrap to the next line when the chip doesn't fit
+            const float w = ImGui::CalcTextSize(label).x + S(18);
+            ImGui::SameLine(0, S(6));
+            if (ImGui::GetContentRegionAvail().x < w) ImGui::NewLine();
+        }
+        if (ui::Button(label, nullptr, lib == current ? ui::ButtonKind::Outline : ui::ButtonKind::Secondary)) pick = lib;
+    }
+    ImGui::PopFont();
+    ImGui::PopStyleVar();
+    ImGui::PopID();
+    if (pick != -2 && pick != current) SetIconStyle(pick);
 }
 
 int App::DrawTiles(const char* id, int count, const std::function<const Texture*(int)>& tex,
@@ -513,8 +553,19 @@ void App::DrawThisAppTab(float height)
         if (ImGui::InputTextWithHint("##libq", ICON_SEARCH "  Search thousands of app icons", m_libQuery, sizeof(m_libQuery)))
             m_libEditTime = ImGui::GetTime();
         ImGui::Dummy(ImVec2(0, S(2)));
+        DrawStyleChips();
+        ImGui::Dummy(ImVec2(0, S(2)));
 
+        const int style = LibraryFromName(U8(m_settings.iconStyle));
+        const char* styleName = style >= 0 ? LibraryName((IconLibrary)style) : "";
         const auto& tiles = m_library.Tiles();
+        if (m_library.HasIndex() && m_library.BrowseTotal() > 0) {
+            ImGui::PushFont(nullptr, fontSmall);
+            ImGui::PushStyleColor(ImGuiCol_Text, textMuted);
+            ImGui::TextWrapped("All %zu %s icons, A to Z. Type above to search them.", m_library.BrowseTotal(), styleName);
+            ImGui::PopStyleColor();
+            ImGui::PopFont();
+        }
         if (m_library.IndexLoading()) {
             ui::Spinner(S(18), primary);
             ImGui::SameLine();
@@ -528,7 +579,13 @@ void App::DrawThisAppTab(float height)
             if (ui::Button("Try again", ICON_REFRESH, ui::ButtonKind::Secondary)) m_library.EnsureIndex();
         } else if (m_library.NothingToShow()) {
             ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-            ImGui::TextWrapped("No icons match \"%s\". Try a shorter name, or a word like \"notes\" or \"music\".", m_libQuery);
+            if (style >= 0)
+                ImGui::TextWrapped("No %s icons match \"%s\". Clear the search to see all of them, or pick \"All styles\".",
+                                   styleName, m_libQuery);
+            else if (!m_libQuery[0])
+                ImGui::TextWrapped("Type an app's name, or pick a style above to see all of its icons.");
+            else
+                ImGui::TextWrapped("No icons match \"%s\". Try a shorter name, or a word like \"notes\" or \"music\".", m_libQuery);
             ImGui::PopStyleColor();
         } else {
             std::vector<int> shown; // failed downloads and repeats of the same picture are hidden
@@ -557,6 +614,15 @@ void App::DrawThisAppTab(float height)
                     }
                 } else
                     ui::Toast(ui::ToastKind::Error, "Couldn't load that icon: " + err);
+            }
+            // browsing a whole style: a page at a time, so only what's shown gets downloaded
+            if (m_library.BrowseTotal() > tiles.size()) {
+                ImGui::Dummy(ImVec2(0, S(4)));
+                const std::string more = "Show more (" + std::to_string(m_library.BrowseTotal() - tiles.size()) + " left)";
+                if (ui::Button(more.c_str(), ICON_CHEVRON_DOWN, ui::ButtonKind::Secondary)) {
+                    m_libBrowse += kBrowsePage;
+                    SearchLibraries();
+                }
             }
         }
         ImGui::Dummy(ImVec2(0, S(6)));

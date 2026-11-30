@@ -30,7 +30,11 @@ public:
 
     /// Show matches for these queries (first = what the user typed). Does nothing if
     /// they are the ones already shown; remembered and run later if the index isn't loaded yet.
-    void Search(const std::vector<std::string>& queries);
+    /// style >= 0 (an IconLibrary) keeps to that library; with an empty search text it then
+    /// lists the whole library, the first `browseCount` icons of it.
+    void Search(const std::vector<std::string>& queries, int style = -1, size_t browseCount = 0);
+    /// Browsing a whole library: how many icons it has (0 when not browsing).
+    size_t BrowseTotal() const { return m_browseTotal; }
     /// Drop the results (and pending downloads); the next Search runs again.
     void Clear();
     /// Clear() and forget the index, e.g. after its cached files were deleted.
@@ -52,8 +56,16 @@ private:
     bool m_indexLoading = false;
     uint64_t m_indexGen = 0;           // bumps on Reset; an index still loading from before is dropped
     std::string m_indexError;
-    std::vector<std::string> m_wanted; // last requested queries
-    std::vector<std::string> m_ran;    // queries the current tiles belong to
+    struct Request {
+        std::vector<std::string> queries;
+        int style = -1;
+        size_t browseCount = 0;
+        bool Browsing() const { return style >= 0 && (queries.empty() || queries[0].empty()); }
+        bool operator==(const Request& o) const { return queries == o.queries && style == o.style && browseCount == o.browseCount; }
+    };
+    Request m_wanted;                  // last request
+    Request m_ran;                     // the request the current tiles belong to
+    size_t m_browseTotal = 0;
     std::vector<Tile> m_tiles;
     uint64_t m_gen = 0;                // bumps when tiles are replaced; late downloads are dropped
     int m_inFlight = 0;
