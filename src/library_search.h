@@ -50,6 +50,7 @@ private:
     JobPool& m_jobs;
     std::shared_ptr<const IconIndex> m_index;
     bool m_indexLoading = false;
+    uint64_t m_indexGen = 0;           // bumps on Reset; an index still loading from before is dropped
     std::string m_indexError;
     std::vector<std::string> m_wanted; // last requested queries
     std::vector<std::string> m_ran;    // queries the current tiles belong to

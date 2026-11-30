@@ -143,7 +143,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         if (g_ready) g_app.OnShown();
         return 0;
     case WM_TIMER:
-        if (wParam == kKeeperTimer && g_ready) g_app.OnKeeperTimer();
+        // only reached from modal loops (the main loop handles this timer itself)
+        if (wParam == kKeeperTimer && g_ready) g_app.OnKeeperTimer(false);
         return 0;
     case WM_SYSCOMMAND:
         if ((wParam & 0xfff0) == SC_KEYMENU) return 0; // Alt would freeze the loop in the menu
@@ -235,11 +236,13 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
         GfxShutdown();
         DestroyWindow(hwnd);
         CoUninitialize();
-        return 0;
+        ExitProcess(0); // the update check may be downloading on a worker (see the end of wWinMain)
     }
     if (!background) {
         ShowWindow(hwnd, nCmdShow);
         UpdateWindow(hwnd);
+        // not at sign-in (--background), when the profile may not be fully there yet
+        g_app.CleanupUnusedIcons();
     }
 
     // Render only while something happens: a few frames after each input so
@@ -258,6 +261,11 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             if (msg.message == WM_QUIT) running = false;
+            // the 2 s keeper timer redraws only when the list actually changed
+            if (msg.message == WM_TIMER && msg.hwnd == hwnd && msg.wParam == kKeeperTimer) {
+                if (g_ready && g_app.OnKeeperTimer(true)) framesToRender = 3;
+                continue;
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
             framesToRender = 3;
@@ -277,9 +285,11 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
 
         if (framesToRender > 0) --framesToRender;
         if (ImGui::IsAnyItemActive()) framesToRender = 3; // dragging a scrollbar etc.
-        if (g_app.WantsRelaunch() || g_app.WantsQuit()) running = false;
+        if (g_app.WantsRelaunch() || g_app.WantsQuit() || GfxDeviceLost()) running = false;
     }
-    const bool relaunch = g_app.WantsRelaunch();
+    // After a GPU reset every texture is gone; starting fresh is simpler and safer than
+    // rebuilding them all, and the new instance re-applies everything on its own.
+    const bool relaunch = g_app.WantsRelaunch() || GfxDeviceLost();
 
     g_app.Shutdown();
     ImGui_ImplDX11_Shutdown();
@@ -304,5 +314,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
             CloseHandle(pi.hProcess);
         }
     }
-    return 0;
+    // Not `return`: that runs static destructors while detached download workers may still be
+    // using what they destroy. ExitProcess stops those threads first. Everything that matters
+    // (window icons, files) was already cleaned up above.
+    ExitProcess(0);
 }

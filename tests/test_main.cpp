@@ -161,10 +161,25 @@ static void TestLeftoverDetection()
     blob.push_back(0x07);
     for (wchar_t c : name) { blob.push_back((unsigned char)(c & 0xff)); blob.push_back((unsigned char)(c >> 8)); }
     blob.insert(blob.end(), { 0, 0, 0x22 });
-    CHECK(BlobMentionsFile(blob, L"Firefox (2).lnk"));
-    CHECK(BlobMentionsFile(blob, L"FIREFOX (2).LNK"));
-    CHECK(!BlobMentionsFile(blob, L"Firefox.lnk"));
-    CHECK(!BlobMentionsFile({}, L"Firefox.lnk"));
+    auto onTaskbar = [](const std::vector<unsigned char>& b, const std::wstring& n) { return FilesOnTaskbar(b, { n })[0]; };
+    CHECK(onTaskbar(blob, L"Firefox (2).lnk"));
+    CHECK(onTaskbar(blob, L"FIREFOX (2).LNK"));
+    CHECK(!onTaskbar(blob, L"Firefox.lnk"));
+    CHECK(!onTaskbar({}, L"Firefox.lnk"));
+
+    // "Code.lnk" sits inside "Visual Studio Code.lnk", and the byte before a name can be a letter
+    auto addName = [](std::vector<unsigned char>& b, const std::wstring& n) {
+        b.insert(b.end(), { 0x41, 0x00 }); // 'A' right before the name, as in real blobs
+        for (wchar_t c : n) { b.push_back((unsigned char)(c & 0xff)); b.push_back((unsigned char)(c >> 8)); }
+        b.insert(b.end(), { 0, 0 });
+    };
+    std::vector<unsigned char> vsc;
+    addName(vsc, L"Visual Studio Code.lnk");
+    std::vector<bool> live = FilesOnTaskbar(vsc, { L"Code.lnk", L"Visual Studio Code.lnk" });
+    CHECK(!live[0] && live[1]);
+    addName(vsc, L"Code.lnk");
+    live = FilesOnTaskbar(vsc, { L"Code.lnk", L"Visual Studio Code.lnk" });
+    CHECK(live[0] && live[1]);
 
     PinnedShortcut sc;
     std::wstring lnk = MakeShortcut(L"Some App (2)", nullptr, 0);
@@ -254,6 +269,10 @@ static void TestIconLibraries()
         R"([{"title":"Obsidian","slug":"obsidian","hex":"7C3AED"},{"title":"Visual Studio Code","slug":"visualstudiocode","hex":"007ACC","aliases":{"aka":["VS Code"]}}])");
     CHECK(simple.size() == 2 && simple[0].brandRgb == 0x7C3AED);
     CHECK(simple[1].aliases.size() == 1);
+    // entries of the wrong shape are skipped instead of throwing
+    auto odd = IconIndex::ParseSimpleIcons(
+        R"([{"title":5,"hex":"000000"},{"title":"A","hex":null},{"title":"Ok","slug":7,"hex":"FFFFFF","aliases":["x"]}])");
+    CHECK(odd.size() == 1 && odd[0].name == "ok");
 
     auto pap = IconIndex::ParseGitHubTree(
         R"({"sha":"x","tree":[{"path":"obsidian.svg","mode":"100644"},{"path":"md.obsidian.Obsidian.svg","mode":"120000"},{"path":"readme.txt"}]})", IconLibrary::Papirus);
@@ -541,6 +560,19 @@ static void TestBrandTileShapes()
     CHECK(RenderSvg(grad, 16, g) && px(g, 8, 8)[2] > 200 && px(g, 8, 8)[3] > 200);
 }
 
+static void TestUnusedIcons()
+{
+    std::wstring dir = g_tmp + L"\\unused";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    Image px;
+    px.w = px.h = 16;
+    px.rgba.assign(16 * 16 * 4, 255);
+    for (const wchar_t* n : { L"\\Used.ico", L"\\spare.ico" }) CHECK(WriteIco(dir + n, { px }));
+    std::vector<std::wstring> unused = UnusedIconFiles(dir, { dir + L"\\USED.ICO", L"C:\\elsewhere.ico" });
+    CHECK(unused.size() == 1 && unused[0] == dir + L"\\spare.ico");
+    CHECK(UnusedIconFiles(dir + L"\\missing", {}).empty());
+}
+
 int wmain()
 {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -565,6 +597,7 @@ int wmain()
     TestWindowIcons();
     TestSetupFile();
     TestBrandTileShapes();
+    TestUnusedIcons();
 
     // best-effort cleanup
     SHFILEOPSTRUCTW op = {};

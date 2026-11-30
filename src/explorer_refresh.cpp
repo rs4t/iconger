@@ -14,12 +14,17 @@ void SignalIconChange()
 static std::vector<DWORD> FindExplorerPids()
 {
     std::vector<DWORD> pids;
+    // only this sign-in's Explorer: other users on the PC have their own
+    DWORD mySession = 0, session = 0;
+    ProcessIdToSessionId(GetCurrentProcessId(), &mySession);
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snap == INVALID_HANDLE_VALUE) return pids;
     PROCESSENTRY32W pe = { sizeof(pe) };
     if (Process32FirstW(snap, &pe)) {
         do {
-            if (_wcsicmp(pe.szExeFile, L"explorer.exe") == 0) pids.push_back(pe.th32ProcessID);
+            if (_wcsicmp(pe.szExeFile, L"explorer.exe") == 0 &&
+                ProcessIdToSessionId(pe.th32ProcessID, &session) && session == mySession)
+                pids.push_back(pe.th32ProcessID);
         } while (Process32NextW(snap, &pe));
     }
     CloseHandle(snap);

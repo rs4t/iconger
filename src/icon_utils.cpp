@@ -218,6 +218,27 @@ std::wstring ImportIconFile(const std::wstring& src, std::string& error)
     }
 }
 
+std::vector<std::wstring> UnusedIconFiles(const std::wstring& dir, const std::vector<std::wstring>& used)
+{
+    auto lower = [](std::wstring s) {
+        if (!s.empty()) CharLowerBuffW(s.data(), (DWORD)s.size());
+        return s;
+    };
+    std::vector<std::wstring> keep;
+    for (const auto& u : used) keep.push_back(lower(ExpandEnv(u)));
+    std::vector<std::wstring> out;
+    WIN32_FIND_DATAW ffd = {};
+    HANDLE h = FindFirstFileW((dir + L"\\*.ico").c_str(), &ffd);
+    if (h == INVALID_HANDLE_VALUE) return out;
+    do {
+        if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        std::wstring file = dir + L"\\" + ffd.cFileName;
+        if (std::find(keep.begin(), keep.end(), lower(file)) == keep.end()) out.push_back(file);
+    } while (FindNextFileW(h, &ffd));
+    FindClose(h);
+    return out;
+}
+
 // ----------------------------------------------------------------------
 // ICO writer
 // ----------------------------------------------------------------------

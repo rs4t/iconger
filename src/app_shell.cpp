@@ -35,12 +35,6 @@ void App::Frame()
         ui::RenderToasts();
         return;
     }
-    // the "Running now" list follows apps opening and closing (checked every 2 s)
-    if (m_runningDirty && m_page == Page::Pinned && m_editing < 0) {
-        m_runningDirty = false;
-        RefreshRunningApps();
-    }
-
     float sidebarW = S(212);
     DrawSidebar(sidebarW);
 

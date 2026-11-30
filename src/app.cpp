@@ -48,10 +48,52 @@ void App::Init(HWND hwnd, float dpiScale)
     SetTimer(m_hwnd, kKeeperTimerId, 2000, nullptr);
 }
 
-void App::OnKeeperTimer()
+void App::CleanupUnusedIcons()
+{
+    // Every icon applied (or just previewed from a file) leaves an .ico behind. Recycle the
+    // ones nothing points at any more. Only if every shortcut could be read: a profile that's
+    // half loaded must never look like "nothing uses these".
+    std::vector<std::wstring> used;
+    for (const std::wstring& folder : { GetPinnedShortcutsFolder(), AppShortcutsFolder(false) }) {
+        WIN32_FIND_DATAW ffd = {};
+        HANDLE h = FindFirstFileW((folder + L"\\*.lnk").c_str(), &ffd);
+        if (h == INVALID_HANDLE_VALUE) {
+            if (GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return;
+            continue;
+        }
+        bool readAll = true;
+        do {
+            PinnedShortcut sc;
+            if (ReadShortcut(folder + L"\\" + ffd.cFileName, sc)) used.push_back(sc.iconPath);
+            else readAll = false;
+        } while (readAll && FindNextFileW(h, &ffd));
+        FindClose(h);
+        if (!readAll) return;
+    }
+    for (const auto& kv : m_backup.Entries()) used.push_back(kv.second.iconPath);
+    for (const auto& kv : m_winRules.All()) used.push_back(kv.second);
+    used.push_back(m_cand.path);
+
+    std::wstring from;
+    for (const std::wstring& f : UnusedIconFiles(IconsDir(), used)) { from += f; from.push_back(L'\0'); }
+    if (from.empty()) return;
+    from.push_back(L'\0');
+    SHFILEOPSTRUCTW op = {};
+    op.wFunc = FO_DELETE;
+    op.pFrom = from.c_str();
+    op.fFlags = FOF_ALLOWUNDO | FOF_NO_UI; // Recycle Bin: a shortcut elsewhere may still use one
+    SHFileOperationW(&op);
+}
+
+bool App::OnKeeperTimer(bool refreshList)
 {
     m_keeper.Tick();
-    m_runningDirty = true;
+    // the "Running now" list follows apps opening and closing, but only while it's on screen
+    // (OnShown reloads everything when the window comes back)
+    if (!refreshList || !IsWindowVisible(m_hwnd) || IsIconic(m_hwnd) || !m_settings.welcomed || m_showWhatsNew ||
+        m_page != Page::Pinned || m_editing >= 0)
+        return false;
+    return RefreshRunningApps();
 }
 
 void App::OnShown()
@@ -100,9 +142,9 @@ void App::AddRunningApps()
     }
 }
 
-void App::RefreshRunningApps()
+bool App::RefreshRunningApps()
 {
-    if (m_editing >= 0) return; // indexes must stay put while an app is open
+    if (m_editing >= 0) return false; // indexes must stay put while an app is open
     std::vector<std::wstring> now, shown;
     for (const RunningApp& app : EnumerateTaskbarApps()) now.push_back(WindowIconRules::Key(app.exe));
     for (const auto& e : m_entries)
@@ -114,10 +156,11 @@ void App::RefreshRunningApps()
     }), now.end());
     std::sort(now.begin(), now.end());
     std::sort(shown.begin(), shown.end());
-    if (now == shown) return;
+    if (now == shown) return false;
     m_entries.erase(std::remove_if(m_entries.begin(), m_entries.end(), [](const Entry& e) { return e.sc.running; }),
                     m_entries.end());
     AddRunningApps();
+    return true;
 }
 
 void App::Shutdown()

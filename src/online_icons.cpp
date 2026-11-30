@@ -82,7 +82,9 @@ bool WriteFileAtomic(const std::wstring& path, const std::vector<uint8_t>& data)
     DWORD written = 0;
     bool ok = data.empty() || (WriteFile(h, data.data(), (DWORD)data.size(), &written, nullptr) && written == data.size());
     CloseHandle(h);
-    return ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    ok = ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    if (!ok) DeleteFileW(tmp.c_str()); // don't leave half-written temp files in the cache
+    return ok;
 }
 
 // Library names like "firefox-dark" / "discord-light" are variants of the same app.
@@ -243,14 +245,17 @@ std::vector<LibraryIcon> IconIndex::ParseSimpleIcons(const std::string& text)
     if (j.is_object() && j.contains("icons")) j = j["icons"]; // older data layout
     if (!j.is_array()) return icons;
     for (const auto& e : j) {
-        if (!e.is_object() || !e.contains("title") || !e.contains("hex")) continue;
+        // get<std::string>() throws on anything else, which would take the app down from a worker
+        if (!e.is_object() || !e.contains("title") || !e["title"].is_string() ||
+            !e.contains("hex") || !e["hex"].is_string())
+            continue;
         LibraryIcon ic;
         ic.lib = IconLibrary::SimpleIcons;
         ic.title = e["title"].get<std::string>();
         // slugs are given explicitly in current data; derive like simple-icons does otherwise
-        ic.name = e.contains("slug") ? e["slug"].get<std::string>() : NormalizeName(ic.title);
+        ic.name = e.contains("slug") && e["slug"].is_string() ? e["slug"].get<std::string>() : NormalizeName(ic.title);
         ic.brandRgb = (uint32_t)strtoul(e["hex"].get<std::string>().c_str(), nullptr, 16);
-        if (e.contains("aliases") && e["aliases"].contains("aka"))
+        if (e.contains("aliases") && e["aliases"].is_object() && e["aliases"].contains("aka"))
             for (const auto& a : e["aliases"]["aka"])
                 if (a.is_string()) ic.aliases.push_back(a.get<std::string>());
         icons.push_back(std::move(ic));

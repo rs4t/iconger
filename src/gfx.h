@@ -12,6 +12,8 @@ void GfxResize(UINT width, UINT height);
 void GfxRender(const float clearColor[4]);
 /// Present; returns false when the window is occluded/minimized (caller should idle).
 bool GfxPresent();
+/// The GPU device was removed or reset (driver update, GPU crash): nothing can be drawn any more.
+bool GfxDeviceLost();
 ID3D11Device* GfxDevice();
 ID3D11DeviceContext* GfxContext();
 

@@ -32,5 +32,7 @@ std::wstring ImportIconFile(const std::wstring& src, std::string& error);
 /// Write a multi-resolution .ico from square RGBA images (sizes 1..256).
 bool WriteIco(const std::wstring& path, const std::vector<Image>& images);
 
+/// The .ico files in `dir` that none of `used` points at (full paths, any case, may hold %VARS%).
+std::vector<std::wstring> UnusedIconFiles(const std::wstring& dir, const std::vector<std::wstring>& used);
 /// Pad to a centered square and resize. Exposed for tests.
 Image MakeSquareResized(const Image& src, int size);

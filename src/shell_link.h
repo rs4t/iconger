@@ -24,8 +24,9 @@ std::wstring GetPinnedShortcutsFolder();
 /// the Taskband registry blob tells us which file the taskbar really uses.
 std::vector<PinnedShortcut> EnumeratePinnedShortcuts();
 
-/// True if `lnkFileName` (no folder) appears in the Taskband "Favorites" blob.
-bool BlobMentionsFile(const std::vector<unsigned char>& blob, const std::wstring& lnkFileName);
+/// For each .lnk file name (no folder) in the pinned folder: is it in the Taskband
+/// "Favorites" blob? "Code.lnk" doesn't count as pinned just because "Visual Studio Code.lnk" is.
+std::vector<bool> FilesOnTaskbar(const std::vector<unsigned char>& blob, const std::vector<std::wstring>& lnkFileNames);
 
 /// App IDs of packaged apps pinned directly ("Claude_pzs8sxrjxfjjc!Claude"): these pins
 /// have no .lnk file, only an entry in the Taskband blob.

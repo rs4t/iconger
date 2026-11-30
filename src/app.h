@@ -29,6 +29,9 @@ public:
     /// Options may come in any order.
     void ApplyCommandLine(int argc, wchar_t** argv);
 
+    /// Recycle .ico files in the icons folder that no shortcut, backup or rule uses.
+    void CleanupUnusedIcons();
+
     /// Files dropped on the window (WM_DROPFILES).
     void OnFilesDropped(const std::vector<std::wstring>& files);
 
@@ -46,8 +49,10 @@ public:
     bool WantsQuit() const { return m_quit; }
     /// The window was brought back from the background.
     void OnShown();
-    /// Every ~2 s while the keeper runs (WM_TIMER).
-    void OnKeeperTimer();
+    /// Every ~2 s (WM_TIMER). True if something on screen changed and needs a redraw.
+    /// refreshList = false inside modal loops (file dialogs etc. opened mid-frame), where
+    /// the app list must not change under the code that's drawing it.
+    bool OnKeeperTimer(bool refreshList);
 
     /// What's under a point (client pixels) of the custom title bar, for WM_NCHITTEST.
     enum class TitleHit { None, Caption, Minimize, Maximize, Close };
@@ -121,7 +126,7 @@ private:
     void RestoreAll();
     void RestoreRunningApp(const std::wstring& exe);
     void SetUnpinnedIcons(bool enable);
-    void RefreshRunningApps();
+    bool RefreshRunningApps(); // true if the list changed
     void AddRunningApps();
     void RecycleLeftovers();
     void RequestRestart();
@@ -198,7 +203,6 @@ private:
     WindowIconRules m_winRules;
     WindowIconKeeper m_keeper;
     bool m_quit = false;
-    bool m_runningDirty = false;   // re-list running apps on the next frame
     bool m_startsWithWindows = false;
 
     // "What's new" after an update: this version's notes, built into the exe

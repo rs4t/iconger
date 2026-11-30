@@ -9,6 +9,7 @@ static ID3D11DeviceContext*    g_context = nullptr;
 static IDXGISwapChain*         g_swapChain = nullptr;
 static ID3D11RenderTargetView* g_rtv = nullptr;
 static bool                    g_occluded = false;
+static bool                    g_deviceLost = false;
 
 // Textures dropped while a frame is being built may already be referenced by that
 // frame's draw list (e.g. the icon preview is drawn, then a slider replaces it).
@@ -102,11 +103,16 @@ bool GfxPresent()
 {
     // While occluded, test with DXGI_PRESENT_TEST instead of rendering: the old
     // loop spun at 100% CPU when minimized because Present returned instantly.
-    if (g_occluded && g_swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED)
-        return false;
-    g_occluded = g_swapChain->Present(1, 0) == DXGI_STATUS_OCCLUDED;
-    return !g_occluded;
+    HRESULT hr = g_occluded ? g_swapChain->Present(0, DXGI_PRESENT_TEST) : S_OK;
+    if (hr == DXGI_STATUS_OCCLUDED) return false;
+    if (SUCCEEDED(hr)) hr = g_swapChain->Present(1, 0);
+    // a driver update or GPU reset: this device (and every texture on it) is gone
+    if (hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET) g_deviceLost = true;
+    g_occluded = hr == DXGI_STATUS_OCCLUDED;
+    return !g_occluded && !g_deviceLost;
 }
+
+bool GfxDeviceLost() { return g_deviceLost; }
 
 Texture::Texture(const Image& img)
 {

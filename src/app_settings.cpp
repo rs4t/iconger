@@ -43,7 +43,8 @@ void App::DrawSettingsPage()
         // only the download cache; applied icons live in the icons folder and stay put
         std::wstring dir = DataDir() + L"\\cache";
         WIN32_FIND_DATAW ffd = {};
-        HANDLE h = FindFirstFileW((dir + L"\\*.bin").c_str(), &ffd);
+        // *.bin* also catches temp files an interrupted download left behind (x.bin.tmp123)
+        HANDLE h = FindFirstFileW((dir + L"\\*.bin*").c_str(), &ffd);
         int n = 0;
         if (h != INVALID_HANDLE_VALUE) {
             do { if (DeleteFileW((dir + L"\\" + ffd.cFileName).c_str())) ++n; } while (FindNextFileW(h, &ffd));

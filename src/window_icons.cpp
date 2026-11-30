@@ -316,7 +316,19 @@ void WindowIconKeeper::Apply(HWND hwnd)
 
     Applied a;
     if (it != m_applied.end()) {
-        a = it->second; // keep the true originals when re-applying
+        a = it->second; // keep the true originals when re-applying...
+        // ...unless the app put up an icon of its own since: it may have freed the old one,
+        // so that's the one to give back
+        const HICON nowBig = CurrentIcon(hwnd, ICON_BIG);
+        auto ours = [&](HICON h) {
+            return std::any_of(m_icons.begin(), m_icons.end(), [h](const auto& kv) {
+                return kv.second.bigIcon == h || kv.second.smallIcon == h; });
+        };
+        if (nowBig && !ours(nowBig)) {
+            a.origBig = nowBig;
+            const HICON nowSmall = CurrentIcon(hwnd, ICON_SMALL);
+            a.origSmall = ours(nowSmall) ? nullptr : nowSmall;
+        }
     } else {
         a.exe = WindowIconRules::Key(exe);
         a.origBig = CurrentIcon(hwnd, ICON_BIG);

@@ -42,20 +42,38 @@ static std::wstring StripRepinSuffix(const std::wstring& name)
     return name.substr(0, open);
 }
 
-bool BlobMentionsFile(const std::vector<unsigned char>& blob, const std::wstring& lnkFileName)
+std::vector<bool> FilesOnTaskbar(const std::vector<unsigned char>& blob, const std::vector<std::wstring>& lnkFileNames)
 {
-    std::wstring needle = lnkFileName;
-    if (needle.empty()) return false;
-    CharLowerBuffW(needle.data(), (DWORD)needle.size());
     // names are UTF-16 inside the PIDLs, at arbitrary (odd or even) byte offsets
+    std::wstring hays[2];
     for (size_t align = 0; align < 2; ++align) {
         if (blob.size() < align + 2) continue;
-        std::wstring hay((blob.size() - align) / 2, L' ');
-        memcpy(hay.data(), blob.data() + align, hay.size() * sizeof(wchar_t));
-        CharLowerBuffW(hay.data(), (DWORD)hay.size());
-        if (hay.find(needle) != std::wstring::npos) return true;
+        hays[align].assign((blob.size() - align) / 2, L' ');
+        memcpy(hays[align].data(), blob.data() + align, hays[align].size() * sizeof(wchar_t));
+        CharLowerBuffW(hays[align].data(), (DWORD)hays[align].size());
     }
-    return false;
+    std::vector<std::wstring> names = lnkFileNames;
+    std::vector<size_t> counts(names.size(), 0);
+    for (size_t i = 0; i < names.size(); ++i) {
+        if (names[i].empty()) continue;
+        CharLowerBuffW(names[i].data(), (DWORD)names[i].size());
+        for (const std::wstring& hay : hays)
+            for (size_t at = hay.find(names[i]); at != std::wstring::npos; at = hay.find(names[i], at + 1)) ++counts[i];
+    }
+    // The bytes before a name are arbitrary (even letters), so "code.lnk" can't be told apart
+    // from the end of "visual studio code.lnk" by looking at it. Instead, take away the hits
+    // that longer pinned names ending the same way account for.
+    std::vector<bool> live(names.size());
+    for (size_t i = 0; i < names.size(); ++i) {
+        size_t own = counts[i];
+        for (size_t j = 0; j < names.size(); ++j) {
+            const std::wstring &a = names[i], &b = names[j];
+            if (b.size() > a.size() && !a.empty() && b.compare(b.size() - a.size(), a.size(), a) == 0)
+                own -= std::min(own, counts[j]);
+        }
+        live[i] = own > 0;
+    }
+    return live;
 }
 
 static bool ReadTaskbandBlob(std::vector<unsigned char>& blob)
@@ -236,16 +254,21 @@ std::vector<PinnedShortcut> EnumeratePinnedShortcuts()
 
     WIN32_FIND_DATAW ffd = {};
     HANDLE hFind = FindFirstFileW((folder + L"\\*.lnk").c_str(), &ffd);
+    std::vector<std::wstring> names;
     if (hFind != INVALID_HANDLE_VALUE) {
         do {
             if (ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
             PinnedShortcut sc;
             if (ReadShortcut(folder + L"\\" + ffd.cFileName, sc)) {
-                sc.onTaskbar = !haveBlob || BlobMentionsFile(blob, ffd.cFileName);
+                names.push_back(ffd.cFileName);
                 results.push_back(std::move(sc));
             }
         } while (FindNextFileW(hFind, &ffd));
         FindClose(hFind);
+    }
+    if (haveBlob) {
+        std::vector<bool> live = FilesOnTaskbar(blob, names);
+        for (size_t i = 0; i < results.size(); ++i) results[i].onTaskbar = live[i];
     }
 
     // Packaged apps pinned straight from Start have no .lnk; skip ones an Iconger

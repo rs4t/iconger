@@ -6,11 +6,12 @@ void LibrarySearch::EnsureIndex()
     if (m_index || m_indexLoading) return;
     m_indexLoading = true;
     m_indexError.clear();
-    m_jobs.Submit([this]() -> JobPool::Done {
+    m_jobs.Submit([this, gen = m_indexGen]() -> JobPool::Done {
         auto index = std::make_shared<IconIndex>();
         std::string err;
         bool ok = index->Load(err);
-        return [this, index, ok, err] {
+        return [this, gen, index, ok, err] {
+            if (gen != m_indexGen) return; // Reset() came in while it loaded: it's from deleted files
             m_indexLoading = false;
             if (ok) m_index = index;
             else m_indexError = err;
@@ -53,6 +54,8 @@ void LibrarySearch::Reset()
 {
     Clear();
     m_index.reset();
+    m_indexLoading = false;
+    ++m_indexGen;
 }
 
 void LibrarySearch::Pump(int thumbSize)

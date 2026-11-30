@@ -28,3 +28,6 @@ ninja.build
 *.tmp
 *.log
 Thumbs.db
+
+# Local Claude Code tooling (not part of Iconger)
+.claude/
