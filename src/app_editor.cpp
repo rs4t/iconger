@@ -278,6 +278,25 @@ void App::DrawAdjustPanel()
     }
     ImGui::PopStyleVar();
     ui::Tooltip("Custom tint colour");
+
+    // the colour Windows uses for Start and the taskbar (a snapshot: it doesn't follow later changes)
+    DWORD accent = 0, size = sizeof(accent);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", RRF_RT_REG_DWORD,
+                     nullptr, &accent, &size) == ERROR_SUCCESS) {
+        const ImU32 col = accent | 0xFF000000u; // stored as 0xAABBGGRR, the same order as IM_COL32
+        bool use = ui::Swatch("##accent", col, m_adjust.tintAmount > 0 && m_adjust.tintColor == col, sw);
+        ImGui::SameLine(0, S(6));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(S(9), S(4)));
+        ImGui::PushFont(nullptr, fontSmall);
+        use |= ui::Button("Use my Windows accent colour", nullptr, ui::ButtonKind::Secondary);
+        ImGui::PopFont();
+        ImGui::PopStyleVar();
+        if (use) {
+            m_adjust.tintColor = col;
+            if (m_adjust.tintAmount == 0) m_adjust.tintAmount = 70;
+            changed = true;
+        }
+    }
     row.reset();
 
     if (changed) RefreshCandidatePreview();
