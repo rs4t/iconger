@@ -9,16 +9,25 @@
 // All functions here block: call them from worker threads.
 
 // Order = preference when matches score the same.
+// The chosen style is saved by name (Settings::iconStyle), so new ones can go anywhere.
 enum class IconLibrary {
     Dashboard,   // homarr-labs/dashboard-icons: full-colour app logos, PNG (Apache-2.0)
+    Logos,       // gilbarbara/logos (SVG Logos): full-colour brand logos, SVG (CC0)
     WhiteSur,    // WhiteSur icon theme: macOS Big Sur style, SVG (GPL-3.0)
     Fluent,      // Fluent icon theme: Windows 11 style, SVG (GPL-3.0)
     Papirus,     // Papirus icon theme: flat desktop-app icons, SVG (GPL-3.0)
     Tela,        // Tela icon theme: flat, rounded, SVG (GPL-3.0)
     Candy,       // Candy icons: neon gradients, SVG (GPL-3.0)
+    Arcticons,   // Arcticons: line-art app icons, SVG (CC BY-SA 4.0)
     SimpleIcons, // simple-icons: brand marks, drawn white on a brand-coloured tile (CC0)
+    CoreUIBrands,      // coreui-icons brand set: one-colour brand marks, SVG (CC0)
+    FontAwesomeBrands, // Font Awesome Free brands: one-colour brand marks, SVG (CC BY 4.0)
+    BoxIconsLogos,     // Boxicons logos: one-colour brand marks, SVG (CC BY 4.0)
     Count
 };
+
+/// One-colour glyphs: shown on a tile whose shape and colour can be changed (like Simple Icons).
+bool IsGlyphLibrary(IconLibrary lib);
 const char* LibraryName(IconLibrary lib);
 /// The library a search text names ("Candy", "simple icons", "dashboard"), or -1.
 /// Whole names only, so typing "cand" on the way to "candle" doesn't switch styles.
@@ -27,8 +36,8 @@ int LibraryFromName(const std::string& text);
 struct LibraryIcon {
     IconLibrary lib = IconLibrary::Dashboard;
     std::string name;       // file name without extension / slug
-    std::string title;      // human name (Simple Icons), else empty
-    uint32_t brandRgb = 0;  // 0xRRGGBB, Simple Icons only
+    std::string title;      // human name (Simple Icons), name without a file prefix ("cib-"), else empty
+    uint32_t brandRgb = 0;  // 0xRRGGBB tile colour of glyph libraries: the brand's (Simple Icons) or a neutral one
     std::vector<std::string> aliases;
 
     std::string Url() const;

@@ -8,10 +8,10 @@ Change the icons of the apps pinned to your Windows 10/11 taskbar.
 
 [![Iconger's icon editor: Firefox's current icon next to a recoloured new one, colour sliders, and icons to choose from](assets/screenshot.png)](https://iconger.egorz.com/)
 
-- **About 20,000 ready-made icons.** Every app gets matches from seven free icon libraries in different styles (full-colour logos, macOS-like, Windows-Fluent-like, flat, neon, brand tiles), searched by the app's name. Pick one style to keep every app matching, or browse a whole pack. Only the icons you look at are downloaded, and they're cached.
+- **About 40,000 ready-made icons.** Every app gets matches from twelve free icon libraries in different styles (full-colour logos, macOS-like, Windows-Fluent-like, flat, neon, line art, brand tiles), searched by the app's name. Pick one style to keep every app matching, or browse a whole pack. Only the icons you look at are downloaded, and they're cached.
 - **The app's own alternatives**, e.g. Firefox ships about 15 icons inside `firefox.exe`.
 - **Your own files**: `.png` / `.jpg` / `.ico` / `.exe` / `.dll`, or drag and drop.
-- **Brand logos on any background**: Simple Icons logos sit on a square or round tile in any colour, or on no tile at all (then the logo takes the colour).
+- **Brand logos on any background**: one-colour logos (Simple Icons, Arcticons, CoreUI, Font Awesome and Boxicons) sit on a square or round tile in any colour, or on no tile at all (then the logo takes the colour).
 - **Adjust any icon** before applying it: hue, saturation, brightness, contrast and tint, plus one-click looks (Mono, Vivid, Soft, Dark, Flip). Works on the icon an app already has, too.
 - Every icon you apply is saved as a multi-size `.ico` (16-256 px, images padded to a square) in `%LOCALAPPDATA%\Iconger\icons`, so it stays sharp and keeps working after you delete the original file, or after an app update moves its `.exe`. Icon files nothing uses any more go to the Recycle Bin.
 - **Export and import your setup**: one `.iconger` file with every custom icon inside, to back it up or get the same icons on another PC (Settings).
@@ -80,4 +80,4 @@ Options can be given in any order.
 
 MIT. Lucide icons are ISC licensed.
 
-Icon libraries (downloaded on demand, not bundled): [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache-2.0), [WhiteSur](https://github.com/vinceliuice/WhiteSur-icon-theme), [Fluent](https://github.com/vinceliuice/Fluent-icon-theme), [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme), [Tela](https://github.com/vinceliuice/Tela-icon-theme) and [Candy](https://github.com/EliverLara/candy-icons) (GPL-3.0), [Simple Icons](https://github.com/simple-icons/simple-icons) (CC0). App logos are trademarks of their owners.
+Icon libraries (downloaded on demand, not bundled): [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache-2.0), [WhiteSur](https://github.com/vinceliuice/WhiteSur-icon-theme), [Fluent](https://github.com/vinceliuice/Fluent-icon-theme), [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme), [Tela](https://github.com/vinceliuice/Tela-icon-theme) and [Candy](https://github.com/EliverLara/candy-icons) (GPL-3.0), [Arcticons](https://github.com/Arcticons-Team/Arcticons) (CC BY-SA 4.0), [SVG Logos](https://github.com/gilbarbara/logos), [Simple Icons](https://github.com/simple-icons/simple-icons) and [CoreUI Brands](https://github.com/coreui/coreui-icons) (CC0), [Font Awesome Brands](https://github.com/FortAwesome/Font-Awesome) and [Boxicons](https://github.com/atisawd/boxicons) (CC BY 4.0). App logos are trademarks of their owners.

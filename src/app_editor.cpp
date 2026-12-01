@@ -608,7 +608,7 @@ void App::DrawThisAppTab(float height)
                     SetCandidatePixels(std::move(master), ic.Id(), std::string(LibraryName(ic.lib)) + ": " + ic.name);
                     // Simple Icons: keep the logo, so its background can be changed
                     std::string svg;
-                    if (ic.lib == IconLibrary::SimpleIcons && m_cand && FetchLibrarySvg(ic, svg, err)) {
+                    if (IsGlyphLibrary(ic.lib) && m_cand && FetchLibrarySvg(ic, svg, err)) {
                         m_cand.brandSvg = std::move(svg);
                         m_cand.tileColor = m_cand.brandColor = ic.brandRgb;
                     }
@@ -629,7 +629,8 @@ void App::DrawThisAppTab(float height)
         ImGui::PushFont(nullptr, fontSmall);
         ImGui::PushStyleColor(ImGuiCol_Text, textMuted);
         ImGui::TextWrapped("From Dashboard Icons (Apache-2.0), the WhiteSur, Fluent, Papirus, Tela and Candy icon "
-                           "themes (GPL-3.0) and Simple Icons (CC0). App logos belong to their owners.");
+                           "themes (GPL-3.0), Arcticons (CC BY-SA 4.0), SVG Logos, Simple Icons and CoreUI Brands (CC0), "
+                           "Font Awesome Brands and Boxicons (CC BY 4.0). App logos belong to their owners.");
         ImGui::PopStyleColor();
         ImGui::PopFont();
     }
@@ -732,7 +733,7 @@ void App::DrawBackgroundControls()
             m_cand.tileColor = colours[i];
             changed = true;
         }
-        if (i == 0) ui::Tooltip("Brand colour");
+        if (i == 0) ui::Tooltip("Original colour"); // the brand's (Simple Icons), else a neutral one
         ImGui::PopID();
     }
     ImGui::SameLine(0, S(6));

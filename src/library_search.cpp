@@ -41,7 +41,7 @@ void LibrarySearch::Run()
         if (hits.size() > m_wanted.browseCount) hits.resize(m_wanted.browseCount);
     } else {
         m_browseTotal = 0;
-        hits = m_index->Search(m_wanted.queries, 36, 6, m_wanted.style);
+        hits = m_index->Search(m_wanted.queries, 48, 4, m_wanted.style); // 12 libraries x 4
     }
     if (!more) {
         ++m_gen; // results still downloading for the old query are dropped

@@ -22,14 +22,23 @@ constexpr int kIndexMaxAgeHours = 24 * 7;
 
 // Icon themes hosted on GitHub: one API call lists the apps folder (cached a week),
 // icons come from the jsDelivr CDN.
-struct ThemeSource { IconLibrary lib; const char* repo; const char* branch; const char* path; };
+// The same goes for the logo sets (also listed on shadcn.io/icons, which serves them from
+// Iconify; Iconify's own API rate-limits after a handful of requests, the CDN doesn't).
+// `prefix` is a file-name prefix to leave out of the name people search for ("cib-spotify").
+struct ThemeSource { IconLibrary lib; const char* repo; const char* branch; const char* path; const char* prefix; };
 constexpr ThemeSource kThemes[] = {
-    { IconLibrary::WhiteSur, "vinceliuice/WhiteSur-icon-theme",           "master", "src/apps/scalable" },
-    { IconLibrary::Fluent,   "vinceliuice/Fluent-icon-theme",             "master", "src/scalable/apps" },
-    { IconLibrary::Papirus,  "PapirusDevelopmentTeam/papirus-icon-theme", "master", "Papirus/64x64/apps" },
-    { IconLibrary::Tela,     "vinceliuice/Tela-icon-theme",               "master", "src/scalable/apps" },
-    { IconLibrary::Candy,    "EliverLara/candy-icons",                    "master", "apps/scalable" },
+    { IconLibrary::WhiteSur, "vinceliuice/WhiteSur-icon-theme",           "master", "src/apps/scalable", "" },
+    { IconLibrary::Fluent,   "vinceliuice/Fluent-icon-theme",             "master", "src/scalable/apps", "" },
+    { IconLibrary::Papirus,  "PapirusDevelopmentTeam/papirus-icon-theme", "master", "Papirus/64x64/apps", "" },
+    { IconLibrary::Tela,     "vinceliuice/Tela-icon-theme",               "master", "src/scalable/apps", "" },
+    { IconLibrary::Candy,    "EliverLara/candy-icons",                    "master", "apps/scalable", "" },
+    { IconLibrary::Logos,    "gilbarbara/logos",                          "main",   "logos", "" },
+    { IconLibrary::Arcticons, "Arcticons-Team/Arcticons",                 "main",   "icons/white", "" },
+    { IconLibrary::CoreUIBrands, "coreui/coreui-icons",                   "main",   "svg/brand", "cib-" },
+    { IconLibrary::FontAwesomeBrands, "FortAwesome/Font-Awesome",         "7.x",    "svgs/brands", "" },
+    { IconLibrary::BoxIconsLogos, "atisawd/boxicons",                     "master", "svg/logos", "bxl-" }, // v2 (main is the v3 rewrite)
 };
+constexpr uint32_t kGlyphTile = 0x2C2733; // neutral tile for glyph libraries without brand colours
 
 const ThemeSource* FindTheme(IconLibrary lib)
 {
@@ -119,8 +128,19 @@ const char* LibraryName(IconLibrary lib)
     case IconLibrary::Tela:        return "Tela";
     case IconLibrary::Candy:       return "Candy";
     case IconLibrary::SimpleIcons: return "Simple Icons";
+    case IconLibrary::Logos:       return "SVG Logos";
+    case IconLibrary::Arcticons:   return "Arcticons";
+    case IconLibrary::CoreUIBrands: return "CoreUI Brands";
+    case IconLibrary::FontAwesomeBrands: return "Font Awesome Brands";
+    case IconLibrary::BoxIconsLogos: return "Boxicons Logos";
     default:                       return "";
     }
+}
+
+bool IsGlyphLibrary(IconLibrary lib)
+{
+    return lib == IconLibrary::SimpleIcons || lib == IconLibrary::Arcticons || lib == IconLibrary::CoreUIBrands ||
+           lib == IconLibrary::FontAwesomeBrands || lib == IconLibrary::BoxIconsLogos;
 }
 
 int LibraryFromName(const std::string& text)
@@ -129,8 +149,10 @@ int LibraryFromName(const std::string& text)
     if (q.empty()) return -1;
     for (int i = 0; i < (int)IconLibrary::Count; ++i) {
         const std::string full = LibraryName((IconLibrary)i);
-        const std::string firstWord = full.substr(0, full.find(' ')); // "Dashboard", "Simple"
-        if (q == NormalizeName(full) || q == NormalizeName(firstWord)) return i;
+        // the name without its last word: "Dashboard", "Simple", "Font Awesome", "SVG"
+        const size_t lastSpace = full.rfind(' ');
+        const std::string shorter = lastSpace == std::string::npos ? full : full.substr(0, lastSpace);
+        if (q == NormalizeName(full) || q == NormalizeName(shorter)) return i;
     }
     return -1;
 }
@@ -287,7 +309,25 @@ std::vector<LibraryIcon> IconIndex::ParseGitHubTree(const std::string& text, Ico
         LibraryIcon ic;
         ic.lib = lib;
         ic.name = p.substr(0, p.size() - 4);
+        if (const ThemeSource* t = FindTheme(lib)) {
+            const size_t n = strlen(t->prefix);
+            if (n && ic.name.size() > n && ic.name.compare(0, n, t->prefix) == 0) ic.title = ic.name.substr(n);
+        }
+        if (IsGlyphLibrary(lib)) ic.brandRgb = kGlyphTile;
         icons.push_back(std::move(ic));
+    }
+    // SVG Logos: "spotify" is the wide wordmark, "spotify-icon" the square symbol, which is the
+    // one that works on a taskbar. Keep the symbol under the plain name, drop the wordmark.
+    if (lib == IconLibrary::Logos) {
+        std::vector<std::string> names;
+        for (const auto& ic : icons) names.push_back(ic.name);
+        std::sort(names.begin(), names.end());
+        auto has = [&](const std::string& n) { return std::binary_search(names.begin(), names.end(), n); };
+        icons.erase(std::remove_if(icons.begin(), icons.end(), [&](const LibraryIcon& ic) { return has(ic.name + "-icon"); }),
+                    icons.end());
+        for (auto& ic : icons)
+            if (ic.name.size() > 5 && ic.name.compare(ic.name.size() - 5, 5, "-icon") == 0)
+                ic.title = ic.name.substr(0, ic.name.size() - 5);
     }
     return icons;
 }
@@ -498,7 +538,7 @@ bool FetchLibraryIcon(const LibraryIcon& icon, int size, Image& out, std::string
     }
     std::string svg;
     if (!FetchLibrarySvg(icon, svg, error)) return false;
-    if (icon.lib == IconLibrary::SimpleIcons) {
+    if (IsGlyphLibrary(icon.lib)) {
         out = MakeBrandTile(svg, icon.brandRgb, size);
         return !out.empty();
     }

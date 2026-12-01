@@ -309,6 +309,22 @@ static void TestIconLibraries()
     CHECK(LibraryFromName("simple icons") == (int)IconLibrary::SimpleIcons);
     CHECK(LibraryFromName("Dashboard") == (int)IconLibrary::Dashboard);
     CHECK(LibraryFromName("cand") == -1 && LibraryFromName("Firefox") == -1 && LibraryFromName("") == -1);
+    CHECK(LibraryFromName("Font Awesome") == (int)IconLibrary::FontAwesomeBrands && LibraryFromName("font") == -1);
+
+    // logo sets from GitHub: "cib-spotify" is found as "spotify", glyph sets get a tile colour
+    auto cib = IconIndex::ParseGitHubTree(R"({"tree":[{"path":"cib-spotify.svg"},{"path":"cib-mozilla-firefox.svg"}]})",
+                                          IconLibrary::CoreUIBrands);
+    CHECK(cib.size() == 2 && cib[0].title == "spotify" && cib[0].brandRgb != 0);
+    CHECK(cib[0].Url() == "https://cdn.jsdelivr.net/gh/coreui/coreui-icons@main/svg/brand/cib-spotify.svg");
+    IconIndex logoIdx;
+    logoIdx.AddForTests(cib);
+    auto sp = logoIdx.Search({ "Spotify" }, 5);
+    CHECK(sp.size() == 1 && sp[0].name == "cib-spotify");
+    CHECK(IsGlyphLibrary(IconLibrary::Arcticons) && !IsGlyphLibrary(IconLibrary::Logos));
+    // SVG Logos: the square "-icon" symbol replaces the wide wordmark of the same brand
+    auto logos = IconIndex::ParseGitHubTree(
+        R"({"tree":[{"path":"spotify.svg"},{"path":"spotify-icon.svg"},{"path":"rust.svg"}]})", IconLibrary::Logos);
+    CHECK(logos.size() == 2 && logos[0].name == "spotify-icon" && logos[0].title == "spotify" && logos[1].name == "rust");
 
     Image svg;
     CHECK(RenderSvg(R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect x="0" y="0" width="10" height="10" fill="#ff0000"/></svg>)", 32, svg));
