@@ -86,7 +86,7 @@
         <h1 id="hero-title">Change your Windows taskbar icons.</h1>
         <p class="lead">About 40,000 free icons for any app on your taskbar.</p>
         <div class="hero-cta">
-          <a class="btn btn-primary btn-lg" href="https://github.com/rs4t/iconger/releases/latest/download/iconger.exe" data-download>
+          <a class="btn btn-primary btn-lg" href="https://github.com/rs4t/iconger/releases/latest/download/iconger.exe" data-download data-magnetic>
             <svg class="i" aria-hidden="true"><use href="icons.svg#i-windows"/></svg>
             Download for Windows
           </a>
@@ -102,12 +102,19 @@
         <figure class="strip" aria-label="One taskbar, shown in different icon styles">
           <div class="strip-bar">
             <span class="strip-start" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-            <img data-strip="firefox" src="img/libraries/firefox-fluent.svg" width="40" height="40" alt="Firefox">
-            <img data-strip="discord" src="img/libraries/discord-fluent.svg" width="40" height="40" alt="Discord">
-            <img data-strip="steam" src="img/libraries/steam-fluent.svg" width="40" height="40" alt="Steam">
-            <img data-strip="obsidian" src="img/libraries/obsidian-fluent.svg" width="40" height="40" alt="Obsidian">
+            <button type="button" class="strip-app" data-name="Firefox"><img data-strip="firefox" src="img/libraries/firefox-fluent.svg" width="40" height="40" alt="Firefox"></button>
+            <button type="button" class="strip-app" data-name="Discord"><img data-strip="discord" src="img/libraries/discord-fluent.svg" width="40" height="40" alt="Discord"></button>
+            <button type="button" class="strip-app" data-name="Steam"><img data-strip="steam" src="img/libraries/steam-fluent.svg" width="40" height="40" alt="Steam"></button>
+            <button type="button" class="strip-app" data-name="Obsidian"><img data-strip="obsidian" src="img/libraries/obsidian-fluent.svg" width="40" height="40" alt="Obsidian"></button>
           </div>
-          <figcaption class="strip-caption"><span data-strip-style>Fluent</span> style</figcaption>
+          <figcaption class="strip-styles" role="group" aria-label="Icon style">
+            <button type="button" class="chip chip-sm" data-strip-style="fluent" aria-pressed="true">Fluent</button>
+            <button type="button" class="chip chip-sm" data-strip-style="whitesur" aria-pressed="false">WhiteSur</button>
+            <button type="button" class="chip chip-sm" data-strip-style="candy" aria-pressed="false">Candy</button>
+            <button type="button" class="chip chip-sm" data-strip-style="papirus" aria-pressed="false">Papirus</button>
+            <button type="button" class="chip chip-sm" data-strip-style="tela" aria-pressed="false">Tela</button>
+            <button type="button" class="chip chip-sm" data-strip-style="dashboard" aria-pressed="false">Dashboard</button>
+          </figcaption>
         </figure>
       </div>
     </section>
@@ -245,6 +252,7 @@
     <section class="section container" id="screenshots" aria-labelledby="shots-title">
       <h2 id="shots-title" class="reveal">A closer look.</h2>
       <div class="shots-layout">
+        <div class="shot-sticky">
         <div class="tabs reveal" role="tablist" aria-label="Screenshots">
           <button type="button" role="tab" id="tab-home" aria-controls="shot-panel" aria-selected="true" data-shot="0">
             <span class="tab-title">Pinned apps</span>
@@ -306,6 +314,16 @@
             </figure>
           </div>
         </div>
+        </div>
+        <!-- wide screens: the screenshot stays put and these steps switch it as you scroll past
+             (the figcaptions above say the same for screen readers) -->
+        <ol class="story" aria-hidden="true">
+          <li class="story-step is-active" data-step="0"><h3>Pinned apps</h3><p>Every app on your taskbar, in the same order. Apps with a purple dot run without being pinned.</p></li>
+          <li class="story-step" data-step="1"><h3>Icon editor</h3><p>Preview any icon next to the current one. Nothing changes until you press Apply.</p></li>
+          <li class="story-step" data-step="2"><h3>Restore</h3><p>Every original icon, ready to put back. One app or all at once.</p></li>
+          <li class="story-step" data-step="3"><h3>Settings</h3><p>Theme, icon libraries, updates, and export or import of your setup.</p></li>
+          <li class="story-step" data-step="4"><h3>Guided tour</h3><p>A short tour the first time you open Iconger, pointing at the real parts of the app.</p></li>
+        </ol>
       </div>
     </section>
 
@@ -788,7 +806,7 @@
     <section class="closing container" aria-labelledby="closing-title">
       <img class="closing-logo" loading="lazy" src="img/iconger-256.png" width="72" height="72" alt="Iconger app icon">
       <h2 id="closing-title">Give your taskbar a new look.</h2>
-      <a class="btn btn-primary btn-lg" href="https://github.com/rs4t/iconger/releases/latest/download/iconger.exe" data-download>
+      <a class="btn btn-primary btn-lg" href="https://github.com/rs4t/iconger/releases/latest/download/iconger.exe" data-download data-magnetic>
         <svg class="i" aria-hidden="true"><use href="icons.svg#i-windows"/></svg>
         Download for Windows
       </a>

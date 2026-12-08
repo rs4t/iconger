@@ -21,6 +21,13 @@
   // ---------- Scroll reveals ----------
   const onReveal = new Map(); // element -> callback run once when it comes into view
   const revealTargets = $$('.reveal');
+  // siblings that come into view together rise one after another (--i drives the delay)
+  const siblingCount = new Map();
+  revealTargets.forEach((el) => {
+    const n = siblingCount.get(el.parentElement) || 0;
+    el.style.setProperty('--i', Math.min(n, 6));
+    siblingCount.set(el.parentElement, n + 1);
+  });
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
@@ -83,25 +90,59 @@
   swatches.forEach((b) => b.addEventListener('click', () => { brandAuto.stop(); applyTile(b); }));
   shapes.forEach((b) => b.addEventListener('click', () => { brandAuto.stop(); applyShape(b); }));
 
-  // ---------- Hero: one taskbar trying on the icon styles ----------
-  const STRIP_STYLES = [['fluent', 'Fluent'], ['whitesur', 'WhiteSur'], ['candy', 'Candy'],
-                        ['papirus', 'Papirus'], ['tela', 'Tela'], ['dashboard', 'Dashboard Icons']];
+  // ---------- Hero: a taskbar you can play with ----------
+  // The icons try on the styles by themselves until the visitor picks one. A style change
+  // makes each icon hop (like a clicked taskbar icon) and swaps it at the top of the hop;
+  // clicking an icon just makes it hop.
   const strip = $('.strip');
   if (strip) {
-    const icons = $$('[data-strip]', strip);
-    const label = $('[data-strip-style]', strip);
-    let s = 0;
+    const apps = $$('.strip-app', strip);
+    const styleButtons = $$('[data-strip-style]', strip);
+    const iconSrc = (im, style) => 'img/libraries/' + im.dataset.strip + '-' + style + '.svg';
     // load every style up front so a swap never shows an empty slot
-    STRIP_STYLES.forEach(([style]) => icons.forEach((im) => { new Image().src = 'img/libraries/' + im.dataset.strip + '-' + style + '.svg'; }));
-    autoplay(strip, 2200, () => {
-      s = (s + 1) % STRIP_STYLES.length;
-      const [style, name] = STRIP_STYLES[s];
-      strip.classList.add('is-swapping');
-      setTimeout(() => {
-        icons.forEach((im) => { im.src = 'img/libraries/' + im.dataset.strip + '-' + style + '.svg'; });
-        label.textContent = name;
-        strip.classList.remove('is-swapping');
-      }, 180);
+    styleButtons.forEach((b) => apps.forEach((a) => { new Image().src = iconSrc($('img', a), b.dataset.stripStyle); }));
+    const hop = (app, atTop) => {
+      app.classList.remove('is-hop');
+      void app.offsetWidth; // restart the hop if it's still running
+      app.classList.add('is-hop');
+      if (atTop) setTimeout(atTop, reduceMotion.matches ? 0 : 150);
+    };
+    apps.forEach((a) => a.addEventListener('animationend', () => a.classList.remove('is-hop')));
+    const setStyle = (b) => {
+      pressGroup(styleButtons, b);
+      apps.forEach((a, k) => setTimeout(() => hop(a, () => { $('img', a).src = iconSrc($('img', a), b.dataset.stripStyle); }),
+                                        reduceMotion.matches ? 0 : k * 70));
+    };
+    const stripAuto = autoplay(strip, 2600, () => {
+      const i = styleButtons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
+      setStyle(styleButtons[(i + 1) % styleButtons.length]);
+    });
+    styleButtons.forEach((b) => b.addEventListener('click', () => { stripAuto.stop(); setStyle(b); }));
+    apps.forEach((a) => a.addEventListener('click', () => { stripAuto.stop(); hop(a); }));
+  }
+
+  // ---------- Download buttons lean toward the pointer ----------
+  // A spring-ish follow (the gap closes by a fraction each frame), so it eases in and out
+  // and can be interrupted. Fine pointers only, never with reduced motion.
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && !reduceMotion.matches) {
+    $$('[data-magnetic]').forEach((btn) => {
+      let tx = 0, ty = 0, x = 0, y = 0, raf = 0;
+      const tick = () => {
+        x += (tx - x) * 0.2;
+        y += (ty - y) * 0.2;
+        btn.style.setProperty('--mx', x.toFixed(2) + 'px');
+        btn.style.setProperty('--my', y.toFixed(2) + 'px');
+        raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.05 ? requestAnimationFrame(tick) : 0;
+      };
+      const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+      const clamp = (v, m) => Math.max(-m, Math.min(m, v));
+      btn.addEventListener('pointermove', (e) => {
+        const r = btn.getBoundingClientRect();
+        tx = clamp((e.clientX - (r.left + r.width / 2)) * 0.18, 8);
+        ty = clamp((e.clientY - (r.top + r.height / 2)) * 0.3, 5);
+        kick();
+      });
+      btn.addEventListener('pointerleave', () => { tx = 0; ty = 0; kick(); });
     });
   }
 
@@ -180,17 +221,47 @@
     tabsStopped = true;
     tabList.classList.remove('is-playing', 'is-paused');
   }
+  // Wide screens: a scroll story. The screenshot stays pinned while the steps beside it scroll
+  // past; the step in the middle of the screen picks the shot. Tabs then jump to their step.
+  const storyMQ = window.matchMedia('(min-width: 64.01rem)');
+  const storySteps = $$('.story-step');
+  let storyIO = null;
+  const storyOn = () => storyIO !== null;
+  function markStep(n) { storySteps.forEach((s, i) => s.classList.toggle('is-active', i === n)); }
+  function setupStory() {
+    if (storyIO) { storyIO.disconnect(); storyIO = null; }
+    if (!storyMQ.matches || !storySteps.length || !('IntersectionObserver' in window)) return;
+    stopTabs();
+    storyIO = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        const n = Number(e.target.dataset.step);
+        markStep(n);
+        selectTab(tabs[n], false);
+      }
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    storySteps.forEach((s) => storyIO.observe(s));
+  }
+  function goToShot(tab, focus) {
+    stopTabs();
+    selectTab(tab, focus);
+    const n = Number(tab.dataset.shot);
+    markStep(n);
+    if (storyOn()) storySteps[n].scrollIntoView({ block: 'center', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+  }
   tabs.forEach((t, i) => {
-    t.addEventListener('click', () => { stopTabs(); selectTab(t, false); });
+    t.addEventListener('click', () => goToShot(t, false));
     t.addEventListener('keydown', (e) => {
       let next = null;
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
       else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
       else if (e.key === 'Home') next = tabs[0];
       else if (e.key === 'End') next = tabs[tabs.length - 1];
-      if (next) { e.preventDefault(); stopTabs(); selectTab(next, true); }
+      if (next) { e.preventDefault(); goToShot(next, true); }
     });
   });
+  setupStory();
+  storyMQ.addEventListener('change', setupStory);
   tabList.addEventListener('animationend', (e) => {
     if (tabsStopped || !e.target.classList.contains('tab-progress')) return;
     const i = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
