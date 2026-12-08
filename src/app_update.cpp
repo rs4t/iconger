@@ -63,64 +63,56 @@ void App::InstallUpdate()
 // Small status line at the bottom of the sidebar: checking / up to date / update available.
 void App::DrawUpdateStatus(float width)
 {
-    const double age = ImGui::GetTime() - m_updateTime;
-    const bool transient = m_update == UpdateState::UpToDate || m_update == UpdateState::Failed;
-    const double shownFor = 4.0;
-    if (m_update == UpdateState::Idle || (transient && age > shownFor)) return;
-    float alpha = std::min(std::clamp((float)age / 0.25f, 0.0f, 1.0f), // fade in
-                           transient ? std::clamp((float)(shownFor - age) / 0.6f, 0.0f, 1.0f) : 1.0f);
-    // redraw only while something moves: a spinner, the fade in, or a fade out
+    // "v0.12.0 · Up to date": always shown at the cursor. Click to check again, or to
+    // open the update dialog when there is one.
     const bool spinning = m_update == UpdateState::Checking || m_update == UpdateState::Installing;
-    if (spinning || transient || age < 0.3) ui::KeepAnimating(0.1f);
-    auto fade = [alpha](ImU32 c) {
-        ImVec4 v = ImGui::ColorConvertU32ToFloat4(c);
-        v.w *= alpha;
-        return ImGui::ColorConvertFloat4ToU32(v);
-    };
-
-    ImGui::SetCursorPos(ImVec2(S(12), ImGui::GetWindowHeight() - S(88)));
+    if (spinning) ui::KeepAnimating(0.1f);
     ImVec2 p = ImGui::GetCursorScreenPos();
-    ImVec2 size(width - S(24), S(32));
-    const bool clickable = m_update == UpdateState::Available;
-    bool hovered = false;
-    if (clickable) {
-        if (ImGui::InvisibleButton("##update", size)) m_openUpdate = true;
-        hovered = ImGui::IsItemHovered();
-    } else {
-        ImGui::Dummy(size);
+    ImVec2 size(width, S(30));
+    const bool clicked = ImGui::InvisibleButton("##update", size) && !spinning;
+    const bool hovered = ImGui::IsItemHovered();
+    const float hov = anim::Smooth(ImGui::GetItemID(), hovered && !spinning ? 1.0f : 0.0f, 16.0f);
+    if (clicked) {
+        if (m_update == UpdateState::Available) m_openUpdate = true;
+        else StartUpdateCheck(true);
     }
-    if (m_update == UpdateState::Failed && ImGui::IsItemHovered()) ui::Tooltip(m_updateError.c_str());
-
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    if (clickable)
-        dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), fade(hovered ? IM_COL32(255, 138, 61, 60) : primarySoft), S(8));
 
     const char* icon = nullptr; // nullptr = spinner
-    ImU32 iconCol = textSecondary, textCol = textSecondary;
-    std::string label;
+    ImU32 iconCol = textMuted, textCol = textMuted;
+    std::string label = "v" ICONGER_VERSION;
     switch (m_update) {
-    case UpdateState::Checking:   label = "Checking for updates"; break;
+    case UpdateState::Checking:   label = "Checking..."; break;
     case UpdateState::Installing: label = "Updating..."; break;
-    case UpdateState::UpToDate:   icon = ICON_CIRCLE_CHECK; iconCol = success; label = "Up to date"; break;
-    case UpdateState::Failed:     icon = ICON_ALERT; iconCol = textMuted; textCol = textMuted; label = "Couldn't check for updates"; break;
+    case UpdateState::UpToDate:   icon = ICON_CIRCLE_CHECK; iconCol = success; label += " · Up to date"; break;
+    case UpdateState::Failed:     icon = ICON_ALERT; label += " · Offline"; break;
     case UpdateState::Available:  icon = ICON_DOWNLOAD; iconCol = primary; textCol = text; label = "Update to v" + m_release.version; break;
-    default: return;
+    default:                      icon = ICON_INFO; break;
+    }
+    if (hovered) {
+        ui::Tooltip(m_update == UpdateState::Available ? "See what's new and update"
+                    : m_update == UpdateState::Failed ? ("Couldn't reach GitHub: " + m_updateError + ". Click to try again.").c_str()
+                    : "Check for updates");
+        ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     }
 
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    ImU32 fill = m_update == UpdateState::Available ? MixCol(primarySoft, FadeCol(primary, 0.24f), hov) : FadeCol(accentBg, hov * 0.7f);
+    if (fill >> IM_COL32_A_SHIFT) dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), fill, S(8));
+
     ImGui::PushFont(nullptr, fontSmall);
-    const float cy = p.y + size.y * 0.5f;
-    const float fh = ImGui::GetFontSize();
+    const float cy = p.y + size.y * 0.5f, fh = ImGui::GetFontSize();
     if (icon) {
-        dl->AddText(ImVec2(p.x + S(10), cy - fh * 0.5f), fade(iconCol), icon);
+        dl->AddText(ImVec2(p.x + S(8), cy - fh * 0.5f), iconCol, icon);
     } else {
-        ImVec2 c(p.x + S(17), cy);
+        ImVec2 c(p.x + S(15), cy);
         float a0 = (float)ImGui::GetTime() * 6.0f;
         dl->PathArcTo(c, S(5.5f), a0, a0 + IM_PI * 1.4f, 24);
-        dl->PathStroke(fade(textSecondary), S(1.6f));
+        dl->PathStroke(textSecondary, S(1.6f));
     }
-    ImGui::PushClipRect(p, ImVec2(p.x + size.x - S(6), p.y + size.y), true);
-    dl->AddText(ImVec2(p.x + S(32), cy - fh * 0.5f), fade(textCol), label.c_str());
-    ImGui::PopClipRect();
+    ImGui::PushStyleColor(ImGuiCol_Text, textCol);
+    ImGui::RenderTextEllipsis(dl, ImVec2(p.x + S(30), cy - fh * 0.5f), ImVec2(p.x + size.x - S(4), cy + fh),
+                              p.x + size.x - S(4), label.c_str(), nullptr, nullptr);
+    ImGui::PopStyleColor();
     ImGui::PopFont();
 }
 
@@ -214,7 +206,7 @@ void App::DrawWelcome()
         { ICON_PIN, primary, primarySoft, "Pick an app on your taskbar",
           "Everything you've pinned shows up, Store apps included." },
         { ICON_WAND, violet, violetSoft, "Choose its new icon",
-          "About 20,000 ready-made icons, the app's own alternatives, or your own pictures. Tweak the colours if you like." },
+          "About 40,000 ready-made icons, the app's own alternatives, or your own pictures. Tweak the colours if you like." },
         { ICON_UNDO, success, successSoft, "Undo any time",
           "The original icon is backed up first, and the Restore page puts it back." },
     };
@@ -235,6 +227,18 @@ void App::DrawWelcome()
         anim::Rise r(n++);
         ImGui::SetCursorPosX(x0);
         ui::BeginCard("##welcomeopts", ImVec2(colW, 0), 16);
+        {
+            // theme: label on the left, System / Light / Dark on the right
+            const float segW = S(222), y = ImGui::GetCursorPosY(), w = ImGui::GetContentRegionAvail().x;
+            ImGui::SetCursorPosY(y + (S(34) - ImGui::GetFontSize()) * 0.5f);
+            ImGui::PushFont(fonts.semibold, 0);
+            ImGui::TextUnformatted("Theme");
+            ImGui::PopFont();
+            ImGui::SameLine(ImGui::GetCursorPosX() + w - segW);
+            ImGui::SetCursorPosY(y);
+            DrawThemePicker(segW);
+            ImGui::Separator();
+        }
         ui::SettingRow("Add Iconger to the Start menu",
                        "Find it by searching \"Iconger\" in Windows, like any other app.", &m_settings.startMenuShortcut);
         ui::SettingRow("Check for updates", "When Iconger opens, it looks for a newer version on GitHub and asks before installing it.",
@@ -243,18 +247,26 @@ void App::DrawWelcome()
     }
 
     ImGui::Dummy(ImVec2(0, S(6)));
-    bool start = false;
+    bool start = false, tour = false;
     {
         anim::Rise r(n++);
         ImGui::SetCursorPosX(x0);
-        start = ui::Button("Get started", ICON_ARROW_RIGHT, ui::ButtonKind::Primary, ImVec2(colW, S(42))) ||
-                ImGui::IsKeyPressed(ImGuiKey_Enter);
-        ImGui::PushFont(nullptr, fontSmall);
+        tour = ui::Button("Show me around", ICON_ARROW_RIGHT, ui::ButtonKind::Primary, ImVec2(colW, S(42))) ||
+               ImGui::IsKeyPressed(ImGuiKey_Enter);
         ImGui::Dummy(ImVec2(0, S(2)));
-        centered("You can change these later in Settings.", textMuted);
+        const char* skip = "Skip the tour";
+        float tw = ImGui::CalcTextSize(skip).x + ImGui::GetStyle().FramePadding.x * 2;
+        ImGui::SetCursorPosX(x0 + (colW - tw) * 0.5f);
+        start = ui::Button(skip, nullptr, ui::ButtonKind::Ghost) || tour;
+        ImGui::PushFont(nullptr, fontSmall);
+        centered("You can change these, and take the tour again, in Settings.", textMuted);
         ImGui::PopFont();
     }
-    if (start) {
+    if (start && m_replayWelcome) { // "Take the tour again": nothing to set up
+        m_replayWelcome = false;
+        if (tour) SetTourStep(0);
+    } else if (start) {
+        if (tour) SetTourStep(0);
         m_settings.welcomed = true;
         m_settings.lastSeenVersion = Utf8ToWide(ICONGER_VERSION); // no "What's new" for a first install
         m_settings.Save();

@@ -12,35 +12,8 @@ using Microsoft::WRL::ComPtr;
 void App::DrawEditor()
 {
     Entry& e = m_entries[m_editing];
-    {
-        anim::Rise rise(0);
-        if (ui::Button("Pinned apps", ICON_ARROW_LEFT, ui::ButtonKind::Ghost)) { CloseEditor(); return; }
-        ui::Tooltip("Back (Esc)");
-
-        ImGui::PushFont(fonts.bold, fontH1);
-        ImGui::TextUnformatted(U8(e.sc.displayName).c_str());
-        ImGui::PopFont();
-        ImGui::SameLine(0, S(12));
-        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(8));
-        // the badge flips to CUSTOM with a little pop when an icon is applied
-        ImVec2 bp = ImGui::GetCursorScreenPos();
-        const float badgeY = ImGui::GetCursorPosY();
-        anim::Block bb = anim::Begin();
-        if (IsCustomized(e)) ui::Badge("CUSTOM ICON", success, successSoft);
-        else ui::Badge("ORIGINAL ICON", textDim, accentBg);
-        float pop = EntryKey(e.sc) == m_appliedKey ? Bump(m_appliedAt, 0.45f) : 0.0f;
-        anim::End(bb, 1.0f, ImVec2(0, 0), 1.0f + 0.15f * pop, ImVec2(bp.x + S(50), bp.y + S(10)));
-        if (e.sc.running) {
-            ImGui::SameLine(0, S(6));
-            ImGui::SetCursorPosY(badgeY); // line up with the badge before it
-            ui::Badge("EXPERIMENTAL", violet, violetSoft);
-            ui::Tooltip("Not pinned: Iconger swaps the icon of this app's windows while it runs in the background.");
-        }
-    }
-
-    ImGui::Dummy(ImVec2(0, S(4)));
     if (!e.sc.onTaskbar) {
-        anim::Rise rise(1);
+        anim::Rise rise(m_editorAt, 0, 14.0f);
         ImGui::PushStyleColor(ImGuiCol_ChildBg, warningSoft);
         ImGui::PushStyleColor(ImGuiCol_Border, warningBorder);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(14), S(10)));
@@ -60,21 +33,42 @@ void App::DrawEditor()
     ImGui::BeginChild("##left", ImVec2(leftW, 0), 0, ImGuiWindowFlags_NoBackground);
     DrawPreviewCard();
     ImGui::EndChild();
+    TourMark(TourPreview, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
     ImGui::SameLine(0, S(16));
     ImGui::BeginChild("##right", ImVec2(0, 0), 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
     {
-        anim::Rise rise(3, 18.0f);
+        anim::Rise rise(m_editorAt, 2, 18.0f);
         DrawSourceCard();
     }
     ImGui::EndChild();
+    TourMark(TourPicker, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
 }
 
 void App::DrawPreviewCard()
 {
     Entry& e = m_entries[m_editing];
-    std::optional<anim::Rise> rise(std::in_place, 2, 18.0f);
+    std::optional<anim::Rise> rise(std::in_place, m_editorAt, 1, 18.0f);
     ui::BeginCard("##preview");
-    ui::Heading("Preview");
+    ImGui::PushFont(fonts.bold, fontH2 + 3);
+    ImGui::TextUnformatted(U8(e.sc.displayName).c_str());
+    ImGui::PopFont();
+    if (e.sc.running) {
+        // a short note instead of a badge: what "experimental" means for this app
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(6));
+        ImGui::PushFont(fonts.semibold, fontSmall);
+        ImVec2 dp = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(dp.x + S(4), dp.y + ImGui::GetFontSize() * 0.5f + S(1)), S(4), violet);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + S(14));
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Not pinned · experimental");
+        ImGui::PopFont();
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(8));
+        ImGui::PushFont(nullptr, fontSmall);
+        ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
+        ImGui::TextWrapped("The new icon is put back each time %s opens, while Iconger runs in the background.",
+                           U8(e.sc.displayName).c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+    }
     ImGui::Dummy(ImVec2(0, S(2)));
 
     float tile = S(96);
@@ -116,9 +110,7 @@ void App::DrawPreviewCard()
                   ImVec2(np.x + tile * 0.5f, np.y + tile * 0.5f));
     }
 
-    ImGui::Dummy(ImVec2(0, S(6)));
-    DrawTaskbarPreview(avail);
-    ImGui::Dummy(ImVec2(0, S(4)));
+    ImGui::Dummy(ImVec2(0, S(8)));
 
     if (m_cand) {
         DrawAdjustPanel();
@@ -161,7 +153,7 @@ void App::DrawPreviewCard()
     // details
     rise.reset();
     ImGui::Spacing();
-    anim::Rise detailsRise(4, 18.0f);
+    anim::Rise detailsRise(m_editorAt, 3, 18.0f);
     ui::BeginCard("##details");
     ui::Heading("Details");
     float w = ImGui::GetContentRegionAvail().x;
@@ -301,38 +293,6 @@ void App::DrawAdjustPanel()
 
     if (changed) RefreshCandidatePreview();
     ImGui::PopID();
-}
-
-void App::DrawTaskbarPreview(float width)
-{
-    // A fake slice of the Windows 11 taskbar at real icon size, with the neighbours.
-    float h = S(48), slot = S(44), icon = S(24);
-    ImVec2 p = ImGui::GetCursorScreenPos();
-    ImGui::Dummy(ImVec2(width, h));
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    dl->AddRectFilled(p, ImVec2(p.x + width, p.y + h), IM_COL32(32, 32, 32, 255), S(8));
-
-    // only what the taskbar really shows: live pins (plus the edited one if it's a leftover)
-    std::vector<int> row;
-    for (int i = 0; i < (int)m_entries.size(); ++i)
-        if (m_entries[i].sc.onTaskbar || i == m_editing) row.push_back(i);
-    int selfPos = (int)(std::find(row.begin(), row.end(), m_editing) - row.begin());
-    int visible = std::max(1, std::min((int)row.size(), (int)(width / slot) - 1));
-    int first = std::clamp(selfPos - visible / 2, 0, std::max(0, (int)row.size() - visible));
-    float x = p.x + (width - visible * slot) * 0.5f;
-    for (int k = first; k < first + visible; ++k, x += slot) {
-        int i = row[k];
-        bool self = i == m_editing;
-        const Texture& t = self && m_cand.taskbar ? m_cand.taskbar : m_entries[i].icon;
-        ImVec2 s0(x + S(2), p.y + S(4)), s1(x + slot - S(2), p.y + h - S(4));
-        if (self) dl->AddRectFilled(s0, s1, IM_COL32(255, 255, 255, 18), S(6));
-        ImVec2 ip(x + (slot - icon) * 0.5f, p.y + (h - icon) * 0.5f - S(2));
-        if (self) ip.y -= S(5) * Bump(m_candAt, 0.32f); // hops like a clicked taskbar icon
-        if (t) dl->AddImage(t.Id(), ip, ImVec2(ip.x + icon, ip.y + icon));
-        if (self) dl->AddRectFilled(ImVec2(x + slot * 0.5f - S(8), p.y + h - S(7)),
-                                    ImVec2(x + slot * 0.5f + S(8), p.y + h - S(4)), primary, S(2));
-    }
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) ImGui::SetTooltip("How it will look on the taskbar");
 }
 
 void App::DrawSourceCard()

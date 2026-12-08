@@ -14,6 +14,7 @@ struct PinnedShortcut {
     bool         packaged = false; // pinned Store/MSIX app with no .lnk (lnkPath empty)
     bool         running = false;  // EXPERIMENTAL: running app that isn't pinned (lnkPath empty,
                                    // targetPath = the program, iconPath = its custom icon if any)
+    size_t       taskbarPos = SIZE_MAX; // where the pin sits on the taskbar (sort key), SIZE_MAX = unknown
 };
 
 /// %APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar
@@ -27,6 +28,11 @@ std::vector<PinnedShortcut> EnumeratePinnedShortcuts();
 /// For each .lnk file name (no folder) in the pinned folder: is it in the Taskband
 /// "Favorites" blob? "Code.lnk" doesn't count as pinned just because "Visual Studio Code.lnk" is.
 std::vector<bool> FilesOnTaskbar(const std::vector<unsigned char>& blob, const std::vector<std::wstring>& lnkFileNames);
+
+/// Byte offset in the Taskband blob of each key (.lnk file name or packaged app ID), which is
+/// the order the taskbar shows them in. SIZE_MAX when not found. Case-insensitive; a hit
+/// that is the tail of a longer key ("Code.lnk" in "Visual Studio Code.lnk") doesn't count.
+std::vector<size_t> TaskbarPositions(const std::vector<unsigned char>& blob, const std::vector<std::wstring>& keys);
 
 /// App IDs of packaged apps pinned directly ("Claude_pzs8sxrjxfjjc!Claude"): these pins
 /// have no .lnk file, only an entry in the Taskband blob.

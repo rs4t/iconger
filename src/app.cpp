@@ -1,5 +1,6 @@
 // Lifecycle, data and actions (apply, restore, Explorer restart).
 #include "app_internal.h"
+#include <dwmapi.h>
 
 using namespace appui;
 using Microsoft::WRL::ComPtr;
@@ -17,6 +18,7 @@ void App::Init(HWND hwnd, float dpiScale)
     m_winRules.Load();
     CleanupAfterUpdate(ExePath());
     ApplyStyle(dpiScale);
+    ApplyTheme();
     Reload();
 
     // "What's new": once per new version, with the notes built into this exe
@@ -176,6 +178,21 @@ void App::Shutdown()
     m_library.Clear();
 }
 
+void App::ApplyTheme()
+{
+    theme::SetDark(theme::ResolveDark(m_settings.theme));
+    ApplyStyle(Scale());
+    // The window draws its own title bar (WM_NCCALCSIZE in main.cpp). Match what Windows
+    // still draws (borders, system menu) and, on Windows 11, the 1 px border colour.
+    BOOL dark = theme::IsDark();
+    DwmSetWindowAttribute(m_hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
+    COLORREF borderCol = theme::BorderColorRef();
+    DwmSetWindowAttribute(m_hwnd, 34 /*DWMWA_BORDER_COLOR*/, &borderCol, sizeof(borderCol));
+    HBRUSH old = (HBRUSH)SetClassLongPtrW(m_hwnd, GCLP_HBRBACKGROUND, (LONG_PTR)CreateSolidBrush(theme::BgColorRef()));
+    if (old) DeleteObject(old);
+    ui::KeepAnimating(0.1f);
+}
+
 void App::SetDpiScale(float scale)
 {
     ApplyStyle(scale);
@@ -188,6 +205,7 @@ void App::SetDpiScale(float scale)
         RefreshCandidatePreview();
     }
     if (!m_grid.path.empty()) m_grid.Open(m_grid.path);
+    m_origIcons.clear();
     // library thumbnails re-render on their own: LibrarySearch::Pump sees the new size
 }
 
@@ -264,6 +282,7 @@ bool App::IsBusy() const
 void App::OpenEditor(int index)
 {
     m_editing = index;
+    m_editorAt = ImGui::GetTime();
     m_editingPreview = LoadEntryIcon(m_entries[index].sc, S(96));
     m_cand = Candidate();
     m_adjust = IconAdjust();
@@ -273,7 +292,10 @@ void App::OpenEditor(int index)
     // "This app" has the app's own icons plus library matches; without either, start on files
     bool ownIcons = !sc.targetPath.empty() && CountIcons(sc.targetPath) > 1;
     m_tab = ownIcons || m_settings.onlineLibraries ? SourceTab::ThisApp : SourceTab::File;
-    strncpy_s(m_libQuery, WideToUtf8(sc.displayName).c_str(), _TRUNCATE);
+    // File Explorer: the libraries call it "file" (or "folder"), and its name changes with the Windows language
+    const bool explorer = _wcsicmp(sc.aumid.c_str(), L"Microsoft.Windows.Explorer") == 0 ||
+                          _wcsicmp(FileStem(sc.targetPath).c_str(), L"explorer") == 0;
+    strncpy_s(m_libQuery, explorer ? "file" : WideToUtf8(sc.displayName).c_str(), _TRUNCATE);
     m_libEditTime = -1;
     m_libBrowse = kBrowsePage;
     m_library.Clear();
@@ -401,13 +423,14 @@ void App::ApplyCommandLine(int argc, wchar_t** argv)
 {
     // Collect first, then act in dependency order (--icon needs the editor from --open,
     // --adjust needs the icon), so the options work in any order.
-    std::wstring page, open, icon, adjust;
+    std::wstring page, open, icon, adjust, tour;
     for (int i = 1; i + 1 < argc; i += 2) {
         std::wstring arg = argv[i], val = argv[i + 1];
         if (arg == L"--page") page = val;
         else if (arg == L"--open") open = val;
         else if (arg == L"--icon") icon = val;
         else if (arg == L"--adjust") adjust = val;
+        else if (arg == L"--tour") tour = val;
         else --i; // unknown flag: its "value" may be the next flag
     }
 
@@ -461,6 +484,7 @@ void App::ApplyCommandLine(int argc, wchar_t** argv)
         }
         RefreshCandidatePreview();
     }
+    if (!tour.empty()) SetTourStep(std::clamp(_wtoi(tour.c_str()) - 1, 0, 5)); // --tour 1..6: start the tour at that step
 }
 
 void App::OnFilesDropped(const std::vector<std::wstring>& files)

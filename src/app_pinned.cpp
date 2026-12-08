@@ -1,4 +1,4 @@
-// "Pinned apps" page: the list of pinned shortcuts.
+// "Pinned apps" page: a copy of the taskbar at the top, the editor (or a hint) below it.
 #include "app_internal.h"
 
 using namespace appui;
@@ -21,182 +21,231 @@ void App::DrawPinnedPage()
         ImGui::PopFont();
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(8));
         ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-        size_t live = std::count_if(m_entries.begin(), m_entries.end(),
-                                    [](const Entry& e) { return e.sc.onTaskbar && !e.sc.running; });
-        ImGui::Text("%zu app%s on your taskbar. Pick one to change its icon.", live, live == 1 ? "" : "s");
+        ImGui::TextUnformatted("This is your taskbar. Click an app to change its icon.");
         ImGui::PopStyleColor();
         ImGui::EndGroup();
 
-        float searchW = std::min(S(260), avail * 0.35f);
         float btn = ImGui::GetFontSize() + ImGui::GetStyle().FramePadding.y * 2;
-        ImGui::SameLine(x0 + avail - searchW - btn * 2 - ImGui::GetStyle().ItemSpacing.x * 2);
+        ImGui::SameLine(x0 + avail - btn * 2 - ImGui::GetStyle().ItemSpacing.x);
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(6));
-        ImGui::SetNextItemWidth(searchW);
-        if (m_focusSearch) { ImGui::SetKeyboardFocusHere(); m_focusSearch = false; }
-        ImGui::InputTextWithHint("##search", ICON_SEARCH "  Search  (Ctrl+F)", m_search, sizeof(m_search));
-        ImGui::SameLine();
+        const float btnY = ImGui::GetCursorPosY();
         if (ui::IconButton("##reload", ICON_REFRESH, "Reload the list (F5)")) Reload();
         ImGui::SameLine();
+        ImGui::SetCursorPosY(btnY);
         if (ui::IconButton("##folder", ICON_FOLDER_OPEN, "Open the pinned shortcuts folder"))
             OpenPath(GetPinnedShortcutsFolder());
     }
-    ImGui::Dummy(ImVec2(0, S(6)));
+    ImGui::Dummy(ImVec2(0, S(2)));
 
-    if (m_entries.empty()) {
+    const bool anyOnBar = std::any_of(m_entries.begin(), m_entries.end(),
+                                      [](const Entry& e) { return e.sc.onTaskbar || e.sc.running; });
+    if (!anyOnBar && m_editing < 0) {
         anim::Rise rise(1);
         ui::BeginCard("##empty");
         ui::IconTile(ICON_PIN, primary, primarySoft, S(44));
         ImGui::SameLine(0, S(14));
         ImGui::BeginGroup();
-        ui::Heading("No pinned shortcuts found", "Pin an app to the taskbar (right-click it > Pin to taskbar), then press F5.");
+        ui::Heading("No pinned apps found", "Pin an app to the taskbar (right-click it > Pin to taskbar), then press F5.");
         ImGui::EndGroup();
         ui::EndCard();
         return;
     }
 
-    ImGui::BeginChild("##grid", ImVec2(0, 0), 0, ImGuiWindowFlags_NoBackground);
-    float gap = S(12);
-    float width = ImGui::GetContentRegionAvail().x;
-    int cols = std::max(1, (int)((width + gap) / (S(240) + gap)));
-    float cardW = std::floor((width - gap * (cols - 1)) / cols);
-    int shown = 0;
-    // sections: pins, running apps that aren't pinned (experimental), leftover shortcuts
-    auto section = [](const Entry& e) { return e.sc.running ? 1 : e.sc.onTaskbar ? 0 : 2; };
-    for (int pass = 0; pass < 3; ++pass) {
-        int inSection = 0;
-        for (int i = 0; i < (int)m_entries.size(); ++i) {
-            if (section(m_entries[i]) != pass) continue;
-            if (!ContainsNoCase(U8(m_entries[i].sc.displayName), m_search)) continue;
-            if (pass == 1 && inSection == 0) {
-                ImGui::Dummy(ImVec2(0, S(12)));
-                anim::Rise rise(1 + shown);
-                ImGui::BeginGroup();
-                ImGui::PushFont(fonts.semibold, fontH2);
-                ImGui::TextUnformatted("Running now");
-                ImGui::PopFont();
-                ImGui::SameLine(0, S(10));
-                ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(2));
-                ui::Badge("EXPERIMENTAL", violet, violetSoft);
-                ImGui::PushTextWrapPos(width);
-                ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-                ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(6));
-                ImGui::TextWrapped(m_settings.unpinnedIcons
-                    ? "On your taskbar but not pinned. Their new icon comes back each time you open them, while Iconger runs in the background."
-                    : "On your taskbar but not pinned. Changing these needs an experimental feature: pick one to turn it on.");
-                ImGui::PopStyleColor();
-                ImGui::PopTextWrapPos();
-                ImGui::EndGroup();
-            }
-            if (pass == 2 && inSection == 0) {
-                // section header for shortcuts Windows orphaned on re-pin
-                ImGui::Dummy(ImVec2(0, S(12)));
-                anim::Rise rise(1 + shown);
-                ImGui::BeginGroup();
-                ui::Heading("Leftover shortcuts",
-                            "Windows left these behind when an app was re-pinned. The taskbar ignores them.");
-                ImGui::EndGroup();
-                float bw = S(200);
-                ImGui::SameLine(width - bw);
-                ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(6));
-                if (ui::Button("Move to Recycle Bin", ICON_TRASH, ui::ButtonKind::Secondary, ImVec2(bw, 0)))
-                    m_openCleanup = true;
-            }
-            if (inSection % cols != 0) ImGui::SameLine(0, gap);
-            {
-                anim::Rise rise(1 + shown, 18.0f);
-                DrawAppCard(i, cardW);
-            }
-            ++inSection;
-            ++shown;
+    {
+        anim::Rise rise(1);
+        DrawTaskbarStrip(avail);
+    }
+
+    // under the bar: leftovers to clean up (left), what the purple dot means (right)
+    {
+        anim::Rise rise(2);
+        int leftovers = (int)std::count_if(m_entries.begin(), m_entries.end(),
+                                           [](const Entry& e) { return !e.sc.onTaskbar && !e.sc.running; });
+        bool anyRunning = std::any_of(m_entries.begin(), m_entries.end(), [](const Entry& e) { return e.sc.running; });
+        ImGui::PushFont(nullptr, fontSmall);
+        float lineY = ImGui::GetCursorPosY();
+        if (leftovers > 0) {
+            ImGui::PushStyleColor(ImGuiCol_Text, textMuted);
+            ImGui::Text("%d leftover shortcut%s", leftovers, leftovers == 1 ? "" : "s");
+            ImGui::PopStyleColor();
+            ui::Tooltip("Windows left these behind when an app was re-pinned. The taskbar ignores them.");
+            ImGui::SameLine(0, S(10));
+            ImGui::PushStyleColor(ImGuiCol_TextLink, primary);
+            if (ImGui::TextLink("Clean up")) m_openCleanup = true;
+            ImGui::PopStyleColor();
         }
+        if (anyRunning) {
+            const char* legend = "Not pinned (experimental)";
+            float tw = ImGui::CalcTextSize(legend).x, dot = S(8);
+            ImGui::SameLine(x0 + avail - tw);
+            ImGui::SetCursorPosY(lineY);
+            ImVec2 p = ImGui::GetCursorScreenPos();
+            ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(p.x - dot, p.y + ImGui::GetFontSize() * 0.5f + S(1)),
+                                                        dot * 0.5f, violet);
+            ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
+            ImGui::TextUnformatted(legend);
+            ImGui::PopStyleColor();
+        }
+        if (leftovers == 0 && !anyRunning) ImGui::Dummy(ImVec2(0, 0));
+        ImGui::PopFont();
     }
-    if (shown == 0) {
-        ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-        ImGui::Text("Nothing matches \"%s\".", m_search);
-        ImGui::PopStyleColor();
+    ImGui::Dummy(ImVec2(0, S(2)));
+
+    if (m_editing >= 0) {
+        DrawEditor();
+        return;
     }
-    ImGui::EndChild();
+    // nothing picked yet: a quiet hint in a dashed frame
+    anim::Rise rise(3);
+    ImVec2 p = ImGui::GetCursorScreenPos();
+    ImVec2 size(avail, std::max(S(160), ImGui::GetContentRegionAvail().y - S(4)));
+    ImGui::Dummy(size);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    DashedRect(dl, p, ImVec2(p.x + size.x, p.y + size.y), border, S(6), S(1));
+    const char* title = "Pick an app on the taskbar";
+    const char* sub = "Nothing changes until you press Apply. You can restore the original any time.";
+    ImGui::PushFont(fonts.semibold, fontH2);
+    ImVec2 ts = ImGui::CalcTextSize(title);
+    float cy = p.y + size.y * 0.5f - ts.y;
+    dl->AddText(ImVec2(p.x + (size.x - ts.x) * 0.5f, cy), text, title);
+    ImGui::PopFont();
+    ImVec2 ss = ImGui::CalcTextSize(sub);
+    dl->AddText(ImVec2(p.x + (size.x - ss.x) * 0.5f, cy + ts.y + S(6)), textSecondary, sub);
 }
 
-void App::DrawAppCard(int index, float width)
+void App::DrawTaskbarStrip(float width)
 {
-    Entry& e = m_entries[index];
-    ImGui::PushID(index);
+    // What the taskbar shows, in its order: live pins, then running apps that aren't pinned.
+    // An app being edited that isn't on the taskbar (a leftover opened from the command line) goes last.
+    std::vector<int> row;
+    for (int pass = 0; pass < 3; ++pass)
+        for (int i = 0; i < (int)m_entries.size(); ++i) {
+            const auto& sc = m_entries[i].sc;
+            int kind = sc.running ? 1 : sc.onTaskbar ? 0 : 2;
+            if (kind == pass && (pass < 2 || i == m_editing)) row.push_back(i);
+        }
+
+    const float h = S(64), slot = S(54), icon = S(28), pad = S(8);
     ImVec2 p = ImGui::GetCursorScreenPos();
-    ImVec2 size(width, S(72));
-    bool clicked = ImGui::InvisibleButton("##card", size);
-    bool hovered = ImGui::IsItemHovered();
-    ImGuiID id = ImGui::GetItemID();
-    ImGui::PopID();
-    // hover lifts the card and warms its colours; pressing sinks it back
-    const float hov = anim::Smooth(id, hovered ? 1.0f : 0.0f, 16.0f);
-    const float press = anim::Smooth(id + 1, ImGui::IsItemActive() ? 1.0f : 0.0f, 28.0f);
-    // just applied / restored: the icon pops and the card glows green for a moment
-    const float done = EntryKey(e.sc) == m_appliedKey ? Bump(m_appliedAt, 0.7f) : 0.0f;
-
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    anim::Block block = anim::Begin();
-    ImVec2 q(p.x + size.x, p.y + size.y);
-    if (hov > 0) // soft shadow under the lifted card
-        dl->AddRectFilled(ImVec2(p.x + S(2), p.y + S(6)), ImVec2(q.x - S(2), q.y + S(4)),
-                          IM_COL32(0, 0, 0, (int)(70 * hov)), S(12));
-    dl->AddRectFilled(p, q, MixCol(card, cardHover, hov), S(12));
-    dl->AddRect(p, q, MixCol(MixCol(border, borderStrong, hov), success, done), S(12), S(1) + S(1) * done);
+    TourMark(TourTaskbar, p, ImVec2(p.x + width, p.y + h));
+    dl->AddRectFilled(p, ImVec2(p.x + width, p.y + h), taskbarBg, S(12));
+    dl->AddRect(p, ImVec2(p.x + width, p.y + h), border, S(12), S(1));
 
-    float icon = S(40);
-    ImVec2 ip(p.x + S(16), p.y + (size.y - icon) * 0.5f);
-    ImU32 tint = e.sc.onTaskbar ? IM_COL32_WHITE : IM_COL32(255, 255, 255, 110);
+    // too many apps to fit: the strip scrolls sideways (mouse wheel), with faded edges
+    const float total = slot * (row.size() + 1);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::BeginChild("##taskbar", ImVec2(width, h), 0,
+                      ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+                      ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::PopStyleVar();
+    const bool overflow = total > width - pad * 2;
+    if (overflow && ImGui::IsWindowHovered() && ImGui::GetIO().MouseWheel != 0)
+        ImGui::SetScrollX(ImGui::GetScrollX() - ImGui::GetIO().MouseWheel * slot);
+    dl = ImGui::GetWindowDrawList();
+    float x = overflow ? pad : std::floor((width - total) * 0.5f);
+    ImGui::SetCursorPos(ImVec2(x, 0));
+    ImVec2 o = ImGui::GetCursorScreenPos();
+
+    // Start button: decoration, so it reads as the taskbar
     {
-        anim::Block ib = anim::Begin();
-        if (e.icon) dl->AddImage(e.icon.Id(), ip, ImVec2(ip.x + icon, ip.y + icon), ImVec2(0, 0), ImVec2(1, 1), tint);
-        else dl->AddRectFilled(ip, ImVec2(ip.x + icon, ip.y + icon), accentBg, S(8));
-        float grow = 1.0f + 0.06f * hov + 0.28f * done;
-        anim::End(ib, 1.0f, ImVec2(0, 0), grow, ImVec2(ip.x + icon * 0.5f, ip.y + icon * 0.5f));
+        ImGui::Dummy(ImVec2(slot, h));
+        float q = S(9), g = S(2);
+        ImVec2 c(o.x + slot * 0.5f, o.y + h * 0.5f - S(2));
+        for (int k = 0; k < 4; ++k) {
+            ImVec2 a(c.x - q - g * 0.5f + (k % 2) * (q + g), c.y - q - g * 0.5f + (k / 2) * (q + g));
+            dl->AddRectFilled(a, ImVec2(a.x + q, a.y + q), FadeCol(textMuted, 0.5f), S(2));
+        }
     }
 
-    float tx = ip.x + icon + S(14);
-    float textW = q.x - tx - S(34);
-    std::string name = U8(e.sc.displayName);
-    ImGui::PushFont(fonts.semibold, 0);
-    ImGui::RenderTextEllipsis(dl, ImVec2(tx, p.y + S(15)), ImVec2(tx + textW, p.y + S(40)), tx + textW, name.c_str(), nullptr, nullptr);
-    ImGui::PopFont();
+    int clicked = -1;
+    for (int k = 0; k < (int)row.size(); ++k) {
+        const int i = row[k];
+        Entry& e = m_entries[i];
+        const bool self = i == m_editing;
+        ImGui::SameLine(0, 0);
+        ImVec2 s = ImGui::GetCursorScreenPos();
+        ImGui::PushID(i);
+        if (ImGui::InvisibleButton("##app", ImVec2(slot, h))) clicked = i;
+        const bool hovered = ImGui::IsItemHovered(), held = ImGui::IsItemActive();
+        const ImGuiID id = ImGui::GetItemID();
+        ImGui::PopID();
+        const float hov = anim::Smooth(id, hovered ? 1.0f : 0.0f, 18.0f);
+        const float sel = anim::Smooth(id + 1, self ? 1.0f : 0.0f, 16.0f);
+        const float press = anim::Smooth(id + 2, held ? 1.0f : 0.0f, 28.0f);
+        const float done = EntryKey(e.sc) == m_appliedKey ? Bump(m_appliedAt, 0.6f) : 0.0f;
 
-    ImGui::PushFont(nullptr, fontSmall);
-    float y2 = p.y + S(40);
-    if (!e.sc.onTaskbar) {
-        std::string sub = "Unused copy: " + U8(FileStem(e.sc.lnkPath)) + ".lnk";
-        ImGui::PushStyleColor(ImGuiCol_Text, textMuted);
-        ImGui::RenderTextEllipsis(dl, ImVec2(tx, y2), ImVec2(tx + textW, y2 + S(20)), tx + textW, sub.c_str(), nullptr, nullptr);
-        ImGui::PopStyleColor();
-    } else if (IsCustomized(e) && e.sc.running && !m_settings.unpinnedIcons) {
-        dl->AddText(ImVec2(tx, y2), textMuted, "Custom icon (feature off)");
-    } else if (IsCustomized(e)) {
-        dl->AddText(ImVec2(tx, y2), success, ICON_CHECK " Custom icon");
-    } else if (e.sc.running) {
-        dl->AddText(ImVec2(tx, y2), textSecondary, "Running, not pinned");
-    } else {
-        std::string sub = e.sc.packaged ? "Store app" : e.sc.targetPath.empty() ? "Windows app"
-                        : U8(FileStem(e.sc.targetPath) + LowerExt(e.sc.targetPath));
-        ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-        ImGui::RenderTextEllipsis(dl, ImVec2(tx, y2), ImVec2(tx + textW, y2 + S(20)), tx + textW, sub.c_str(), nullptr, nullptr);
-        ImGui::PopStyleColor();
+        // slot highlight: selected (or hovered)
+        float fill = std::max(sel, hov * 0.6f);
+        if (fill > 0.01f) dl->AddRectFilled(ImVec2(s.x + S(3), s.y + S(6)), ImVec2(s.x + slot - S(3), s.y + h - S(6)),
+                                            FadeCol(accentBg, fill), S(8));
+
+        // icon: the new one while editing; hops when picked, pops when applied, sinks when pressed
+        const Texture& t = self && m_cand.taskbar ? m_cand.taskbar : e.icon;
+        ImVec2 ip(s.x + (slot - icon) * 0.5f, s.y + (h - icon) * 0.5f - S(3));
+        if (self) ip.y -= S(5) * Bump(m_candAt, 0.32f);
+        {
+            anim::Block ib = anim::Begin();
+            if (t) dl->AddImage(t.Id(), ip, ImVec2(ip.x + icon, ip.y + icon));
+            else dl->AddRectFilled(ip, ImVec2(ip.x + icon, ip.y + icon), accentBg, S(6));
+            anim::End(ib, 1.0f, ImVec2(0, 0), 1.0f - 0.08f * press + 0.25f * done,
+                      ImVec2(ip.x + icon * 0.5f, ip.y + icon * 0.5f));
+        }
+        // purple dot: running, not pinned (experimental)
+        if (e.sc.running) {
+            ImVec2 dc(ip.x + icon - S(1), ip.y + S(1));
+            dl->AddCircleFilled(dc, S(5.5f), taskbarBg);
+            dl->AddCircleFilled(dc, S(4), violet);
+        }
+        // underline: short and grey for a running app, long and orange for the selected one
+        float uw = S(6) + S(12) * sel;
+        float ua = e.sc.running ? 1.0f : sel;
+        if (ua > 0.01f)
+            dl->AddRectFilled(ImVec2(s.x + (slot - uw) * 0.5f, s.y + h - S(10)), ImVec2(s.x + (slot + uw) * 0.5f, s.y + h - S(7)),
+                              FadeCol(MixCol(textMuted, primary, sel), ua), S(2));
+
+        if (hovered) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(10), S(7)));
+            ImGui::BeginTooltip();
+            ImGui::PushFont(fonts.semibold, 0);
+            ImGui::TextUnformatted(U8(e.sc.displayName).c_str());
+            ImGui::PopFont();
+            ImGui::PushFont(nullptr, fontSmall);
+            if (IsCustomized(e)) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(success), ICON_CHECK " Custom icon");
+            if (e.sc.running) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Not pinned (experimental)");
+            ImGui::PopFont();
+            ImGui::EndTooltip();
+            ImGui::PopStyleVar();
+        }
     }
-    ImGui::PopFont();
+    ImGui::SameLine(0, 0);
+    ImGui::Dummy(ImVec2(overflow ? pad : 0, h));
 
-    ImVec2 cs = ImGui::CalcTextSize(ICON_CHEVRON_RIGHT);
-    dl->AddText(ImVec2(q.x - S(16) - cs.x + S(4) * hov, p.y + (size.y - cs.y) * 0.5f), MixCol(textMuted, text, hov),
-                ICON_CHEVRON_RIGHT);
-    anim::End(block, 1.0f, ImVec2(0, -S(3) * hov * (1.0f - press)), 1.0f - 0.02f * press,
-              ImVec2((p.x + q.x) * 0.5f, (p.y + q.y) * 0.5f));
+    // fade the edges where more apps are scrolled out of view
+    if (overflow) {
+        ImDrawList* fg = ImGui::GetWindowDrawList();
+        ImVec2 w0 = ImGui::GetWindowPos();
+        float fw = S(28);
+        ImU32 solid = taskbarBg, clear = FadeCol(taskbarBg, 0);
+        if (ImGui::GetScrollX() > 1)
+            fg->AddRectFilledMultiColor(ImVec2(w0.x + S(1), w0.y + S(1)), ImVec2(w0.x + fw, w0.y + h - S(1)), solid, clear, clear, solid);
+        if (ImGui::GetScrollX() < ImGui::GetScrollMaxX() - 1)
+            fg->AddRectFilledMultiColor(ImVec2(w0.x + width - fw, w0.y + S(1)), ImVec2(w0.x + width - S(1), w0.y + h - S(1)),
+                                        clear, solid, solid, clear);
+    }
+    ImGui::EndChild();
 
-    if (hovered) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-    if (clicked) {
-        if (e.sc.running && !m_settings.unpinnedIcons) {
+    if (clicked >= 0) {
+        const Entry& e = m_entries[clicked];
+        if (clicked == m_editing) {
+            CloseEditor(); // clicking the selected app again closes it
+        } else if (e.sc.running && !m_settings.unpinnedIcons) {
             // needs the experimental feature first: ask, then open it
             m_pendingOpenKey = EntryKey(e.sc);
             m_openEnableUnpinned = true;
         } else {
-            OpenEditor(index);
+            OpenEditor(clicked);
         }
     }
 }

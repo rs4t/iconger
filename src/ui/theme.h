@@ -1,40 +1,54 @@
 #pragma once
 #include <imgui.h>
+#include <string>
 
-// Iconger's own look: warm "plum graphite" darks, one tangerine accent (the colour of
-// the tile being swapped in the logo), cards with a hairline border, Lucide icons.
-// Keep in sync with assets/make_icon.py.
+// Iconger's own look: calm "ink" greys (tinted slightly blue), one toned orange accent
+// (the colour of the tile being swapped in the logo), periwinkle only for experimental
+// things, cards with a hairline border, Lucide icons. Dark and light palettes; the
+// colours below are filled in by SetDark(). Values: docs/superpowers/specs/2026-12-08-ui-redesign-design.md
 namespace theme {
 
-// Palette
-inline constexpr ImU32 bg            = IM_COL32( 17,  15,  20, 255); // #110f14 window
-inline constexpr ImU32 panel         = IM_COL32( 21,  18,  26, 255); // #15121a content area
-inline constexpr ImU32 card          = IM_COL32( 27,  24,  33, 255); // #1b1821
-inline constexpr ImU32 cardHover     = IM_COL32( 35,  31,  42, 255); // #231f2a
-inline constexpr ImU32 border        = IM_COL32( 44,  39,  51, 255); // #2c2733
-inline constexpr ImU32 borderStrong  = IM_COL32( 61,  54,  71, 255); // #3d3647
-inline constexpr ImU32 accentBg      = IM_COL32( 42,  37,  49, 255); // #2a2531 hover / chips
-inline constexpr ImU32 logoSlot      = IM_COL32( 74,  66,  85, 255); // #4a4255 logo slots
-inline constexpr ImU32 primary       = IM_COL32(255, 138,  61, 255); // #ff8a3d tangerine
-inline constexpr ImU32 primaryHover  = IM_COL32(255, 162,  95, 255); // #ffa25f
-inline constexpr ImU32 primarySoft   = IM_COL32(255, 138,  61,  34);
-inline constexpr ImU32 onPrimary     = IM_COL32( 33,  17,   6, 255); // text on tangerine
-inline constexpr ImU32 success       = IM_COL32( 76, 195, 138, 255); // #4cc38a
-inline constexpr ImU32 successSoft   = IM_COL32( 76, 195, 138,  34);
-inline constexpr ImU32 warning       = IM_COL32(245, 196,  81, 255); // #f5c451
-inline constexpr ImU32 warningSoft   = IM_COL32(245, 196,  81,  28);
-inline constexpr ImU32 warningBorder = IM_COL32(245, 196,  81,  70);
-inline constexpr ImU32 danger        = IM_COL32(239,  90, 111, 255); // #ef5a6f
-inline constexpr ImU32 dangerSoft    = IM_COL32(239,  90, 111,  32);
-inline constexpr ImU32 violet        = IM_COL32(167, 139, 250, 255); // #a78bfa
-inline constexpr ImU32 violetSoft    = IM_COL32(167, 139, 250,  34);
-inline constexpr ImU32 text          = IM_COL32(245, 241, 247, 255); // #f5f1f7
-inline constexpr ImU32 textDim       = IM_COL32(205, 197, 211, 255); // #cdc5d3
-inline constexpr ImU32 textSecondary = IM_COL32(150, 140, 159, 255); // #968c9f
-inline constexpr ImU32 textMuted     = IM_COL32( 94,  86, 104, 255); // #5e5668
+// Palette (current theme)
+inline ImU32 bg;            // window
+inline ImU32 panel;         // content area (same as bg: the window is flat)
+inline ImU32 card;          // card / panel surface
+inline ImU32 cardHover;
+inline ImU32 border;
+inline ImU32 borderStrong;
+inline ImU32 accentBg;      // elevated: hover, chips, selected slot
+inline ImU32 logoSlot;      // logo's grey tiles
+inline ImU32 taskbarBg;     // the taskbar strip on the Pinned page
+inline ImU32 primary;       // accent
+inline ImU32 primaryHover;
+inline ImU32 primarySoft;
+inline ImU32 onPrimary;     // text on the accent
+inline ImU32 success;
+inline ImU32 successSoft;
+inline ImU32 warning;
+inline ImU32 warningSoft;
+inline ImU32 warningBorder;
+inline ImU32 danger;
+inline ImU32 dangerSoft;
+inline ImU32 violet;        // experimental
+inline ImU32 violetSoft;
+inline ImU32 text;
+inline ImU32 textDim;
+inline ImU32 textSecondary;
+inline ImU32 textMuted;
+inline ImU32 overlay;       // white in dark mode, black in light: hover tints, knob shadows
+inline ImU32 knobFill;      // slider / toggle knob
 
-/// Same colour as bg, for Win32 (title bar, window brush, swap-chain clear).
-inline constexpr unsigned long bgColorRef = 0x00140F11; // RGB(17, 15, 20) as COLORREF (0x00BBGGRR)
+/// Fill the palette above with the dark or the light theme.
+void SetDark(bool dark);
+bool IsDark();
+/// Windows' app theme (Settings > Personalization > Colours). True = dark.
+bool SystemUsesDarkTheme();
+/// "system" / "light" / "dark" (Settings::theme) -> dark?
+bool ResolveDark(const std::wstring& setting);
+
+/// Same colour as bg, for Win32 (window brush, DWM border) as a COLORREF (0x00BBGGRR).
+unsigned long BgColorRef();
+unsigned long BorderColorRef();
 
 // Fonts (ImGui 1.92 atlas is dynamic, so one ImFont serves every size)
 struct Fonts {
@@ -97,3 +111,6 @@ inline float S(float px) { return px * Scale(); }
 #define ICON_DOWNLOAD       "\uE0B2"
 #define ICON_SPARKLES       "\uE412"
 #define ICON_WAND           "\uE357"
+#define ICON_SUN            "\uE178"
+#define ICON_MOON           "\uE11E"
+#define ICON_SUN_MOON       "\uE2B2"

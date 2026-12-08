@@ -27,30 +27,28 @@ void App::Frame()
         ImGuiWindowFlags_NoScrollWithMouse);
 
     m_titleH = TitleBarHeight();
-    if (!m_settings.welcomed || m_showWhatsNew) {
-        if (!m_settings.welcomed) DrawWelcome();
+    for (ImVec4& r : m_tourRect) r = ImVec4(0, 0, 0, 0); // the tour's targets record themselves as they're drawn
+    const bool welcome = !m_settings.welcomed || m_replayWelcome;
+    if (welcome || m_showWhatsNew) {
+        if (welcome) DrawWelcome();
         else DrawWhatsNew();
         ImGui::End();
         DrawWindowControls();
         ui::RenderToasts();
         return;
     }
-    float sidebarW = S(212);
+    float sidebarW = S(180);
     DrawSidebar(sidebarW);
 
-    // Content panel: rounded top-left corner + hairline border.
+    // Flat window: the content sits on the same background, a hairline after the sidebar.
     ImVec2 wp = ImGui::GetWindowPos();
     ImVec2 ws = ImGui::GetWindowSize();
     ImVec2 c0(wp.x + sidebarW, wp.y + m_titleH); // the strip above it is the title bar
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    float r = S(14);
-    dl->AddRectFilled(c0, ImVec2(wp.x + ws.x + r, wp.y + ws.y + r), panel, r, ImDrawFlags_RoundCornersTopLeft);
-    dl->AddRect(c0, ImVec2(wp.x + ws.x + r, wp.y + ws.y + r), border, r, S(1), ImDrawFlags_RoundCornersTopLeft);
+    ImGui::GetWindowDrawList()->AddRectFilled(c0, ImVec2(c0.x + S(1), wp.y + ws.y), border);
 
     // Each page (and each app's editor) is a scene: switching replays its entrance.
-    std::string scene = m_page == Page::Restore ? "restore" : m_page == Page::Settings ? "settings"
-                      : m_editing >= 0 ? "editor:" + U8(EntryKey(m_entries[m_editing].sc)) : "pinned";
-    anim::Scene(scene.c_str());
+    // (the editor has a timeline of its own, so the taskbar above it stays put)
+    anim::Scene(m_page == Page::Restore ? "restore" : m_page == Page::Settings ? "settings" : "pinned");
 
     ImGui::SetCursorScreenPos(ImVec2(c0.x + S(1), c0.y + S(1)));
     anim::Block page = anim::Begin();
@@ -58,7 +56,7 @@ void App::Frame()
     ImGui::BeginChild("##content", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
     ImGui::PopStyleVar();
     switch (m_page) {
-    case Page::Pinned:   m_editing >= 0 ? DrawEditor() : DrawPinnedPage(); break;
+    case Page::Pinned:   DrawPinnedPage(); break;
     case Page::Restore:  DrawRestorePage(); break;
     case Page::Settings: DrawSettingsPage(); break;
     }
@@ -68,6 +66,7 @@ void App::Frame()
 
     DrawModals();
     ImGui::End();
+    DrawTour();
     DrawWindowControls();
     ui::RenderToasts();
 }
@@ -126,7 +125,7 @@ void App::DrawWindowControls()
             fill = FadeCol(red, hov * (pressed ? 0.85f : 1.0f));
             fg = MixCol(fg, IM_COL32_WHITE, hov);
         } else {
-            fill = FadeCol(IM_COL32_WHITE, hov * (pressed ? 0.05f : 0.08f));
+            fill = FadeCol(overlay, hov * (pressed ? 0.05f : 0.08f));
             fg = MixCol(fg, text, hov);
         }
         if (hov > 0) dl->AddRectFilled(a, b, fill);
@@ -162,13 +161,10 @@ void App::DrawWindowControls()
 
 void App::HandleShortcuts()
 {
+    if (m_tourStep >= 0) return; // the tour has its own keys
     if (ImGui::IsKeyChordPressed(ImGuiKey_F5) && !m_restarting) {
         Reload();
         ui::Toast(ui::ToastKind::Info, "Reloaded " + std::to_string(m_entries.size()) + " pinned shortcut(s).");
-    }
-    if (ImGui::IsKeyChordPressed(ImGuiMod_Ctrl | ImGuiKey_F) && m_page == Page::Pinned) {
-        CloseEditor();
-        m_focusSearch = true;
     }
     if (m_page == Page::Pinned && m_editing >= 0 && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
         if (ImGui::IsKeyPressed(ImGuiKey_Escape) || ImGui::IsKeyPressed(ImGuiKey_MouseX1)) CloseEditor();
@@ -216,8 +212,7 @@ void App::DrawSidebar(float width)
     const float hy = listTop + anim::Smooth("##navhl", activeIdx * itemStep, 18.0f);
     {
         ImVec2 p(ImGui::GetWindowPos().x + S(12), hy);
-        dl->AddRectFilled(p, ImVec2(p.x + width - S(24), p.y + itemH), primarySoft, S(8));
-        dl->AddRectFilled(ImVec2(p.x - S(12), p.y + S(8)), ImVec2(p.x - S(9), p.y + itemH - S(8)), primary, S(2));
+        dl->AddRectFilled(p, ImVec2(p.x + width - S(24), p.y + itemH), accentBg, S(8));
     }
     int n = 0;
     for (const Item& it : items) {
@@ -233,9 +228,11 @@ void App::DrawSidebar(float width)
         bool hovered = ImGui::IsItemHovered();
         float hov = anim::Smooth(ImGui::GetItemID(), hovered ? 1.0f : 0.0f, 16.0f);
         ImGui::PopID();
+        if (it.page == Page::Restore) TourMark(TourRestore, p, ImVec2(p.x + size.x, p.y + size.y));
+        if (it.page == Page::Settings) TourMark(TourSettings, p, ImVec2(p.x + size.x, p.y + size.y));
         bool active = m_page == it.page;
         if (!active && hov > 0)
-            dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), FadeCol(card, hov), S(8));
+            dl->AddRectFilled(p, ImVec2(p.x + size.x, p.y + size.y), FadeCol(accentBg, hov * 0.6f), S(8));
         ImU32 col = active ? primary : MixCol(textSecondary, text, hov);
         float ty = p.y + (size.y - ImGui::GetFontSize()) * 0.5f;
         dl->AddText(ImVec2(p.x + S(14) + S(2) * hov, ty), col, it.icon);
@@ -245,27 +242,89 @@ void App::DrawSidebar(float width)
             ImVec2 ts = ImGui::CalcTextSize(n.c_str());
             float bw = std::max(ts.x + S(12), S(22));
             ImVec2 b0(p.x + size.x - bw - S(8), p.y + (size.y - S(20)) * 0.5f);
-            dl->AddRectFilled(b0, ImVec2(b0.x + bw, b0.y + S(20)), accentBg, S(10));
+            dl->AddRectFilled(b0, ImVec2(b0.x + bw, b0.y + S(20)), card, S(10));
+            dl->AddRect(b0, ImVec2(b0.x + bw, b0.y + S(20)), border, S(10), S(1));
             dl->AddText(ImVec2(b0.x + (bw - ts.x) * 0.5f, b0.y + (S(20) - ts.y) * 0.5f), textDim, n.c_str());
         }
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(4));
     }
 
-    DrawUpdateStatus(width);
+    // Bottom, from the top down: your icons at a glance, version / update status, quick actions.
+    const float pad = S(12), inner = width - pad * 2, bottom = ImGui::GetWindowHeight();
+    const float btn = ImGui::GetFontSize() + ImGui::GetStyle().FramePadding.y * 2;
+    const float actionW = (inner - S(12)) / 3;
+    const float actionsY = bottom - S(14) - btn, statusY = actionsY - S(6) - S(30);
 
-    // Bottom: version + repo link
-    float bottom = ImGui::GetWindowHeight();
+    // "6 custom icons": a few of them, and how many are experimental. Opens Restore.
+    std::vector<const Texture*> icons;
+    for (const Entry& e : m_entries)
+        if (IsCustomized(e) && icons.size() < 5 && e.icon) icons.push_back(&e.icon);
+    const int experimental = (int)m_winRules.All().size();
+    const int custom = (int)m_backup.Entries().size() + experimental; // incl. apps not running now
+    if (custom > 0) {
+        const float cardH = S(experimental ? 84 : 66);
+        ImGui::SetCursorPos(ImVec2(pad, statusY - S(10) - cardH));
+        anim::Rise rise(m_startedAt, (int)std::size(items), 8.0f);
+        ImVec2 p = ImGui::GetCursorScreenPos();
+        if (ImGui::InvisibleButton("##summary", ImVec2(inner, cardH))) { CloseEditor(); m_page = Page::Restore; }
+        const bool hovered = ImGui::IsItemHovered();
+        const float hov = anim::Smooth(ImGui::GetItemID(), hovered ? 1.0f : 0.0f, 16.0f);
+        if (hovered) { ImGui::SetMouseCursor(ImGuiMouseCursor_Hand); ui::Tooltip("See and restore your custom icons"); }
+        const ImU32 fill = MixCol(card, cardHover, hov);
+        ImVec2 q(p.x + inner, p.y + cardH);
+        dl->AddRectFilled(p, q, fill, S(10));
+        dl->AddRect(p, q, MixCol(border, borderStrong, hov), S(10), S(1));
+        // overlapping row of icons, the first one on top
+        const float ic = S(20), step = S(15);
+        for (int k = (int)icons.size() - 1; k >= 0; --k) {
+            ImVec2 a(p.x + S(12) + step * k, p.y + S(12));
+            dl->AddRectFilled(ImVec2(a.x - S(2), a.y - S(2)), ImVec2(a.x + ic + S(2), a.y + ic + S(2)), fill, S(6));
+            dl->AddImage(icons[k]->Id(), a, ImVec2(a.x + ic, a.y + ic));
+        }
+        ImGui::PushFont(fonts.semibold, fontSmall);
+        std::string line = std::to_string(custom) + " custom icon" + (custom == 1 ? "" : "s");
+        dl->AddText(ImVec2(p.x + S(12), p.y + S(40)), text, line.c_str());
+        ImGui::PopFont();
+        if (experimental > 0) {
+            ImGui::PushFont(nullptr, fontSmall);
+            const float ly = p.y + S(59), fh = ImGui::GetFontSize();
+            dl->AddCircleFilled(ImVec2(p.x + S(15), ly + fh * 0.5f + S(1)), S(3), violet);
+            std::string exp = std::to_string(experimental) + " not pinned";
+            dl->AddText(ImVec2(p.x + S(24), ly), textSecondary, exp.c_str());
+            ImGui::PopFont();
+        }
+    }
 
-    ImGui::SetCursorPos(ImVec2(S(20), bottom - S(44)));
-    ImGui::PushStyleColor(ImGuiCol_Text, textMuted);
-    ImGui::PushFont(nullptr, fontSmall);
-    ImGui::TextUnformatted("v" ICONGER_VERSION);
-    ImGui::PopFont();
-    ImGui::PopStyleColor();
-    ImGui::SameLine(width - S(52));
-    ImGui::SetCursorPosY(bottom - S(50));
-    if (ui::IconButton("##gh", ICON_CODE, "Open the GitHub page"))
+    ImGui::SetCursorPos(ImVec2(pad, statusY));
+    DrawUpdateStatus(inner);
+
+    // quick actions: theme, restart Explorer, GitHub
+    {
+        ImVec2 w0 = ImGui::GetWindowPos();
+        float topY = custom > 0 ? statusY - S(10) - S(experimental ? 84 : 66) : statusY;
+        TourMark(TourQuick, ImVec2(w0.x + pad, w0.y + topY), ImVec2(w0.x + pad + inner, w0.y + actionsY + btn));
+    }
+    ImGui::SetCursorPos(ImVec2(pad, actionsY));
+    {
+        const bool sys = m_settings.theme == L"system", light = m_settings.theme == L"light";
+        const char* icon = sys ? ICON_SUN_MOON : light ? ICON_SUN : ICON_MOON;
+        const char* tip = sys ? "Theme: follows Windows. Click for Light." : light ? "Theme: Light. Click for Dark."
+                                                                                     : "Theme: Dark. Click to follow Windows.";
+        if (ui::Button("##theme", icon, ui::ButtonKind::Secondary, ImVec2(actionW, btn))) {
+            m_settings.theme = sys ? L"light" : light ? L"dark" : L"system";
+            m_settings.Save();
+            ApplyTheme();
+        }
+        ui::Tooltip(tip);
+    }
+    ImGui::SameLine(0, S(6));
+    if (ui::Button("##restartexplorer", ICON_MONITOR_COG, ui::ButtonKind::Secondary, ImVec2(actionW, btn), !m_restarting))
+        RequestRestart();
+    ui::Tooltip(m_restarting ? "Restarting Explorer..." : "Icon not updating? Restart Explorer to reload every icon.");
+    ImGui::SameLine(0, S(6));
+    if (ui::Button("##gh", ICON_CODE, ui::ButtonKind::Secondary, ImVec2(actionW, btn)))
         ShellExecuteA(nullptr, "open", kRepoUrl, nullptr, nullptr, SW_SHOWNORMAL);
+    ui::Tooltip("Open the GitHub page");
 }
 
 // ============================================================================

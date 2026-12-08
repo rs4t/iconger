@@ -9,6 +9,7 @@
 #include "updater.h"
 #include "window_icons.h"
 #include "setup_file.h"
+#include "settings.h"
 #include <windows.h>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -180,6 +181,18 @@ static void TestLeftoverDetection()
     addName(vsc, L"Code.lnk");
     live = FilesOnTaskbar(vsc, { L"Code.lnk", L"Visual Studio Code.lnk" });
     CHECK(live[0] && live[1]);
+
+    // taskbar order = where each name (or packaged app ID) first appears in the blob
+    std::vector<unsigned char> order;
+    order.push_back(0x07); // odd offset for the first one
+    addName(order, L"Zed.lnk");
+    addName(order, L"Visual Studio Code.lnk");
+    addName(order, L"Claude_pzs8sxrjxfjjc!Claude");
+    addName(order, L"Code.lnk");
+    std::vector<size_t> pos = TaskbarPositions(order, { L"code.lnk", L"Claude_pzs8sxrjxfjjc!Claude", L"ZED.lnk",
+                                                        L"Visual Studio Code.lnk", L"Missing.lnk" });
+    CHECK(pos[2] < pos[3] && pos[3] < pos[1] && pos[1] < pos[0]); // Zed, VS Code, Claude, Code
+    CHECK(pos[4] == SIZE_MAX);
 
     PinnedShortcut sc;
     std::wstring lnk = MakeShortcut(L"Some App (2)", nullptr, 0);
@@ -377,6 +390,22 @@ static void TestIconLibrariesOnline()
         stbi_write_png((std::string(tmp) + "iconger-online-sheet.png").c_str(), cols * cell, rows * cell, 4,
                        px.data(), cols * cell * 4);
     }
+}
+
+static void TestThemeSetting()
+{
+    Settings s;
+    s.Load();
+    CHECK(s.theme == L"system"); // default when settings.ini doesn't have it
+    s.theme = L"light";
+    s.Save();
+    Settings t;
+    t.Load();
+    CHECK(t.theme == L"light");
+    WritePrivateProfileStringW(L"iconger", L"theme", L"purple", (DataDir() + L"\\settings.ini").c_str());
+    Settings u;
+    u.Load();
+    CHECK(u.theme == L"system"); // unknown values fall back to following Windows
 }
 
 static void TestBackup()
@@ -621,6 +650,7 @@ int wmain()
     TestIconLibraries();
     TestIconLibrariesOnline();
     TestBackup();
+    TestThemeSetting();
     TestUpdater();
     TestWindowIcons();
     TestSetupFile();

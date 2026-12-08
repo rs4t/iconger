@@ -22,17 +22,6 @@ static bool g_ready = false;
 static const UINT WM_APP_SHOW = WM_APP + 1;
 static const UINT_PTR kKeeperTimer = App::kKeeperTimerId;
 
-// The window draws its own title bar (see WM_NCCALCSIZE below). Keep the dark
-// variant for anything Windows still draws (borders, system menu), and on Windows 11
-// colour the 1 px border to match the app.
-static void StyleFrame(HWND hwnd)
-{
-    BOOL dark = TRUE;
-    DwmSetWindowAttribute(hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
-    COLORREF borderCol = RGB(44, 39, 51); // theme::border
-    DwmSetWindowAttribute(hwnd, 34 /*DWMWA_BORDER_COLOR*/, &borderCol, sizeof(borderCol));
-}
-
 // Size of the invisible resize border Windows puts around a sizable window.
 static POINT FrameSize(HWND hwnd)
 {
@@ -146,6 +135,11 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         // only reached from modal loops (the main loop handles this timer itself)
         if (wParam == kKeeperTimer && g_ready) g_app.OnKeeperTimer(false);
         return 0;
+    case WM_SETTINGCHANGE:
+        // Windows switched between light and dark apps
+        if (lParam && wcscmp(reinterpret_cast<const wchar_t*>(lParam), L"ImmersiveColorSet") == 0 && g_ready)
+            g_app.ApplyTheme();
+        break;
     case WM_SYSCOMMAND:
         if ((wParam & 0xfff0) == SC_KEYMENU) return 0; // Alt would freeze the loop in the menu
         break;
@@ -184,7 +178,12 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
     wc.lpfnWndProc = WndProc;
     wc.hInstance = hInst;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    wc.hbrBackground = CreateSolidBrush(theme::bgColorRef); // no white flash before the first frame
+    {
+        Settings settings; // the theme is needed before the window exists (its background brush)
+        settings.Load();
+        theme::SetDark(theme::ResolveDark(settings.theme));
+    }
+    wc.hbrBackground = CreateSolidBrush(theme::BgColorRef()); // no flash before the first frame
     wc.lpszClassName = L"IcongerWindow";
     wc.hIcon = LoadIconW(hInst, MAKEINTRESOURCEW(1));
     RegisterClassExW(&wc);
@@ -203,7 +202,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
     SetWindowPos(hwnd, nullptr, mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - w) / 2,
                  mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - h) / 2, w, h,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED); // FRAMECHANGED: apply WM_NCCALCSIZE
-    StyleFrame(hwnd);
 
     if (!GfxInit(hwnd)) {
         MessageBoxW(hwnd, L"Could not initialise Direct3D 11.", L"Iconger", MB_ICONERROR);
@@ -279,7 +277,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
         g_app.Frame();
         ImGui::Render();
 
-        static const float clear[4] = { 17 / 255.f, 15 / 255.f, 20 / 255.f, 1 };
+        const ImVec4 bg = ImGui::ColorConvertU32ToFloat4(theme::bg);
+        const float clear[4] = { bg.x, bg.y, bg.z, 1 };
         GfxRender(clear);
         if (!GfxPresent()) Sleep(50);
 

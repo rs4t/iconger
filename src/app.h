@@ -15,6 +15,7 @@
 #include <string>
 #include <thread>
 #include <functional>
+#include <map>
 #include <vector>
 
 class App {
@@ -23,6 +24,8 @@ public:
     void Shutdown();
 
     void SetDpiScale(float scale);
+    /// Light or dark, from the setting (or Windows' app theme): palette, ImGui style, window frame.
+    void ApplyTheme();
     void Frame();
 
     /// Command line: --page pinned|restore|settings, --open "<app name>", --icon, --adjust.
@@ -138,7 +141,7 @@ private:
     void DrawWindowControls();
     float TitleBarHeight() const;
     void DrawPinnedPage();
-    void DrawAppCard(int index, float width);
+    void DrawTaskbarStrip(float width);
     void DrawEditor();
     void DrawPreviewCard();
     void DrawSourceCard();
@@ -154,11 +157,20 @@ private:
     void SearchLibraries();
     void SetIconStyle(int lib); // an IconLibrary to keep to, -1 = all; remembered
     void DrawStyleChips();
-    void DrawTaskbarPreview(float width);
     void DrawRestorePage();
+    /// The icon a Restore row goes back to (loaded once, cached by key).
+    const Texture& OriginalIcon(const std::wstring& key, const std::wstring& path, int index, const std::wstring& shellItem = L"");
     void DrawSettingsPage();
     void DrawModals();
     void DrawWelcome();
+    void DrawThemePicker(float width); // System / Light / Dark, used in Settings and the welcome screen
+
+    // ---- guided tour (after the welcome screen, or "Take the tour again" in Settings) ----
+    /// The parts of the UI the tour points at; their screen rects are recorded each frame.
+    enum TourTarget { TourTaskbar, TourPicker, TourPreview, TourRestore, TourQuick, TourSettings, TourTargets };
+    void SetTourStep(int step); // -1 ends it
+    void DrawTour();
+    void TourMark(TourTarget target, ImVec2 a, ImVec2 b) { m_tourRect[target] = ImVec4(a.x, a.y, b.x, b.y); }
     void DrawWhatsNew();
     void HandleShortcuts();
 
@@ -172,8 +184,6 @@ private:
     IconBackup m_backup;
     std::vector<Entry> m_entries;
     Page m_page = Page::Pinned;
-    char m_search[128] = {};
-    bool m_focusSearch = false;
 
     int m_editing = -1;
     Texture m_editingPreview;
@@ -203,6 +213,9 @@ private:
     std::wstring m_pinGuideLnk;   // shortcut made for a packaged app, waiting to be pinned
     std::string m_pinGuideName;
 
+    char m_restoreSearch[128] = {};
+    std::map<std::wstring, Texture> m_origIcons; // Restore page: original icons by row key
+
     // EXPERIMENTAL: icons for running apps that aren't pinned
     WindowIconRules m_winRules;
     WindowIconKeeper m_keeper;
@@ -223,6 +236,12 @@ private:
     bool m_openUpdate = false;
     bool m_relaunch = false;
     float m_welcomeHeight = 0;     // measured last frame, to centre the welcome screen
+    bool m_replayWelcome = false;  // "Take the tour again": the welcome screen once more, settings untouched
+    int m_tourStep = -1;           // -1 = no tour
+    double m_tourStepAt = -100;    // when the current step started (its card fades in)
+    bool m_tourOpenedEditor = false; // the tour opened an app's editor, so it closes it again
+    ImVec4 m_tourRect[TourTargets] = {}; // x0, y0, x1, y1 of each target this frame (zero = not drawn)
+    float m_tourCardH = 0;         // the step card's height last frame, to place it
 
     // custom title bar: geometry from the last frame (client pixels), read by WM_NCHITTEST
     float m_titleH = 0;
@@ -232,6 +251,7 @@ private:
 
     // animation timelines (ImGui::GetTime() when it happened)
     double m_startedAt = 0;        // app start: the sidebar menu rises in
+    double m_editorAt = -100;      // an app was opened in the editor: its parts rise in
     double m_candAt = -100;        // an icon was picked: the "New" preview pops
     double m_adjustAt = -100;      // the first icon was picked: the Adjust panel rises in
     double m_appliedAt = -100;     // an icon was applied or restored: the card and preview celebrate

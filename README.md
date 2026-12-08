@@ -8,6 +8,7 @@ Change the icons of the apps pinned to your Windows 10/11 taskbar.
 
 [![Iconger's icon editor: Firefox's current icon next to a recoloured new one, colour sliders, and icons to choose from](assets/screenshot.png)](https://iconger.egorz.com/)
 
+- **Your taskbar, right in the app.** The Pinned apps page shows your taskbar as it is, in the same order. Click an app to change its icon; the editor opens below and the taskbar shows the new icon live.
 - **About 40,000 ready-made icons.** Every app gets matches from twelve free icon libraries in different styles (full-colour logos, macOS-like, Windows-Fluent-like, flat, neon, line art, brand tiles), searched by the app's name. Pick one style to keep every app matching, or browse a whole pack. Only the icons you look at are downloaded, and they're cached.
 - **The app's own alternatives**, e.g. Firefox ships about 15 icons inside `firefox.exe`.
 - **Your own files**: `.png` / `.jpg` / `.ico` / `.exe` / `.dll`, or drag and drop.
@@ -16,10 +17,12 @@ Change the icons of the apps pinned to your Windows 10/11 taskbar.
 - Every icon you apply is saved as a multi-size `.ico` (16-256 px, images padded to a square) in `%LOCALAPPDATA%\Iconger\icons`, so it stays sharp and keeps working after you delete the original file, or after an app update moves its `.exe`. Icon files nothing uses any more go to the Recycle Bin.
 - **Export and import your setup**: one `.iconger` file with every custom icon inside, to back it up or get the same icons on another PC (Settings).
 - Every original icon is backed up before the first change, exactly as it was (including `%ProgramFiles%`-style paths). Restore one app or all of them from the Restore page. That includes Store apps you re-pinned through Iconger.
-- Finds the "leftover" shortcuts Windows leaves behind when you re-pin an app (`App.lnk` next to `App (2).lnk`). Editing those does nothing, so Iconger shows which one the taskbar actually uses.
-- **Experimental: apps that aren't pinned.** Apps that are on the taskbar only while they run show up under "Running now" and can get a custom icon too. Iconger swaps the icon of their windows (taskbar button, title bar, Alt+Tab) every time they open, so it keeps running in the background (visible in Task Manager, no tray icon) and starts with Windows. Off by default; turn it on in Settings or by picking one of those apps. Some apps may flash their own icon or not take the new one, and apps running as administrator can't be changed.
+- Finds the "leftover" shortcuts Windows leaves behind when you re-pin an app (`App.lnk` next to `App (2).lnk`). The taskbar ignores them, so Iconger only edits the one it really uses and offers to move the rest to the Recycle Bin.
+- **Experimental: apps that aren't pinned.** Apps that are on the taskbar only while they run show up on the taskbar view with a small purple dot and can get a custom icon too. Iconger swaps the icon of their windows (taskbar button, title bar, Alt+Tab) every time they open, so it keeps running in the background (visible in Task Manager, no tray icon) and starts with Windows. Off by default; turn it on in Settings or by picking one of those apps. Some apps may flash their own icon or not take the new one, and apps running as administrator can't be changed.
 - Keeps itself up to date: at startup it checks GitHub for a newer release and, if you say yes, downloads it (size and SHA-256 checked), swaps it in and restarts. Can be turned off in Settings.
 - Shows up in Windows search like any app (a Start menu shortcut, optional). After each update it shows what's new.
+- A short welcome and a guided tour the first time you open it, pointing at the real parts of the app. Take it again any time from Settings; it never changes your icons or settings.
+- Light and dark theme. It follows Windows by default; pick one in Settings.
 - Its own title bar, matching the app, with everything a normal window does (drag, snap, resize, Snap Layouts on Windows 11).
 - Smooth, quick animations throughout (pages, lists, dialogs, previews). They switch off when Windows' own "Animation effects" setting is off.
 - New icons show up on the taskbar right away. If one ever gets stuck, Settings has a one-click Explorer restart (via Restart Manager, so open folder windows come back) that can also clear the icon cache.
@@ -59,6 +62,7 @@ iconger.exe --open "Firefox" --icon "firefox.exe,10" --adjust "hue=-150,saturati
                                                     ...and with colour adjustments (hue, saturation,
                                                        brightness, contrast, tint)
 iconger.exe --page restore                          start on the Restore or Settings page
+iconger.exe --tour 1                                start the guided tour (at step 1 to 6)
 iconger.exe --background                            start without a window (used when starting with Windows)
 ```
 
@@ -66,7 +70,7 @@ Options can be given in any order.
 
 ## Keyboard
 
-`F5` reload, `Ctrl+F` search, `Ctrl+O` browse for an icon, `Ctrl+S` apply, `Esc` (or the mouse's back button) back.
+`F5` reload, `Ctrl+O` browse for an icon, `Ctrl+S` apply, `Esc` (or the mouse's back button) closes the editor.
 
 ## Versioning
 
@@ -78,6 +82,6 @@ Options can be given in any order.
 
 ## License
 
-MIT. Lucide icons are ISC licensed.
+MIT. Lucide icons are ISC licensed. The Geist font is under the SIL Open Font License 1.1.
 
 Icon libraries (downloaded on demand, not bundled): [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache-2.0), [WhiteSur](https://github.com/vinceliuice/WhiteSur-icon-theme), [Fluent](https://github.com/vinceliuice/Fluent-icon-theme), [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme), [Tela](https://github.com/vinceliuice/Tela-icon-theme) and [Candy](https://github.com/EliverLara/candy-icons) (GPL-3.0), [Arcticons](https://github.com/Arcticons-Team/Arcticons) (CC BY-SA 4.0), [SVG Logos](https://github.com/gilbarbara/logos), [Simple Icons](https://github.com/simple-icons/simple-icons) and [CoreUI Brands](https://github.com/coreui/coreui-icons) (CC0), [Font Awesome Brands](https://github.com/FortAwesome/Font-Awesome) and [Boxicons](https://github.com/atisawd/boxicons) (CC BY 4.0). App logos are trademarks of their owners.

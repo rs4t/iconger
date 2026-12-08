@@ -76,6 +76,35 @@ std::vector<bool> FilesOnTaskbar(const std::vector<unsigned char>& blob, const s
     return live;
 }
 
+std::vector<size_t> TaskbarPositions(const std::vector<unsigned char>& blob, const std::vector<std::wstring>& keys)
+{
+    std::wstring hays[2]; // UTF-16 at even and at odd byte offsets, lower-case
+    for (size_t align = 0; align < 2; ++align) {
+        if (blob.size() < align + 2) continue;
+        hays[align].assign((blob.size() - align) / 2, L' ');
+        memcpy(hays[align].data(), blob.data() + align, hays[align].size() * sizeof(wchar_t));
+        CharLowerBuffW(hays[align].data(), (DWORD)hays[align].size());
+    }
+    std::vector<std::wstring> lower = keys;
+    for (auto& k : lower) CharLowerBuffW(k.data(), (DWORD)k.size());
+    std::vector<size_t> pos(keys.size(), SIZE_MAX);
+    for (size_t i = 0; i < lower.size(); ++i) {
+        const std::wstring& k = lower[i];
+        if (k.empty()) continue;
+        for (size_t align = 0; align < 2; ++align) {
+            const std::wstring& hay = hays[align];
+            for (size_t at = hay.find(k); at != std::wstring::npos; at = hay.find(k, at + 1)) {
+                bool tail = false; // part of a longer key that ends the same way?
+                for (const std::wstring& o : lower)
+                    if (o.size() > k.size() && at >= o.size() - k.size() &&
+                        hay.compare(at - (o.size() - k.size()), o.size(), o) == 0) { tail = true; break; }
+                if (!tail) { pos[i] = std::min(pos[i], at * 2 + align); break; }
+            }
+        }
+    }
+    return pos;
+}
+
 static bool ReadTaskbandBlob(std::vector<unsigned char>& blob)
 {
     const wchar_t* key = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Taskband";
@@ -287,8 +316,14 @@ std::vector<PinnedShortcut> EnumeratePinnedShortcuts()
         }
     }
 
+    // live pins in taskbar order, then leftovers by name
+    std::vector<std::wstring> keys;
+    for (const auto& sc : results) keys.push_back(sc.packaged ? sc.aumid : FileStem(sc.lnkPath) + L".lnk");
+    std::vector<size_t> pos = haveBlob ? TaskbarPositions(blob, keys) : std::vector<size_t>(results.size(), SIZE_MAX);
+    for (size_t i = 0; i < results.size(); ++i) results[i].taskbarPos = pos[i];
     std::sort(results.begin(), results.end(), [](const PinnedShortcut& a, const PinnedShortcut& b) {
         if (a.onTaskbar != b.onTaskbar) return a.onTaskbar;
+        if (a.onTaskbar && a.taskbarPos != b.taskbarPos) return a.taskbarPos < b.taskbarPos;
         return CompareStringEx(LOCALE_NAME_USER_DEFAULT, LINGUISTIC_IGNORECASE,
                                a.displayName.c_str(), -1, b.displayName.c_str(), -1,
                                nullptr, nullptr, 0) == CSTR_LESS_THAN;

@@ -221,11 +221,10 @@ bool Toggle(const char* id, bool* value)
     store->SetFloat(key, t);
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
-    ImU32 track = ImGui::ColorConvertFloat4ToU32(ImLerp(
-        ImGui::ColorConvertU32ToFloat4(accentBg), ImGui::ColorConvertU32ToFloat4(primary), t));
-    dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + h), track, h * 0.5f);
+    dl->AddRectFilled(pos, ImVec2(pos.x + w, pos.y + h), Mix(accentBg, primary, t), h * 0.5f);
+    if (t < 1) dl->AddRect(pos, ImVec2(pos.x + w, pos.y + h), Fade(border, 1 - t), h * 0.5f, S(1));
     float r = h * 0.5f - S(3);
-    dl->AddCircleFilled(ImVec2(pos.x + h * 0.5f + t * (w - h), pos.y + h * 0.5f), r, IM_COL32_WHITE);
+    dl->AddCircleFilled(ImVec2(pos.x + h * 0.5f + t * (w - h), pos.y + h * 0.5f), r, Mix(textSecondary, onPrimary, t));
     return pressed;
 }
 
@@ -311,8 +310,9 @@ bool Slider(const char* label, float* v, float vmin, float vmax, float def, cons
         dl->AddCircleFilled(ImVec2(a, cy), S(2), isDefault ? textMuted : primary); // tick at the default
     }
     float r = knob * (active ? 1.1f : hovered ? 1.05f : 1.0f);
-    dl->AddCircleFilled(ImVec2(toX(*v), cy + S(1)), r, IM_COL32(0, 0, 0, 90));
-    dl->AddCircleFilled(ImVec2(toX(*v), cy), r, IM_COL32_WHITE);
+    dl->AddCircleFilled(ImVec2(toX(*v), cy + S(1)), r, IM_COL32(0, 0, 0, IsDark() ? 90 : 40));
+    dl->AddCircleFilled(ImVec2(toX(*v), cy), r, knobFill);
+    if (!IsDark()) dl->AddCircle(ImVec2(toX(*v), cy), r, borderStrong, 0, S(1));
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal) && !active) ImGui::SetTooltip("Double-click to reset");
     ImGui::PopID();
     if (changed) KeepAnimating(0.2f);
@@ -424,7 +424,7 @@ bool RenderToasts()
         ImVec2 p0(display.x - margin - width + slide, top);
         ImVec2 p1(p0.x + width, top + h);
 
-        dl->AddRectFilled(ImVec2(p0.x + S(2), p0.y + S(4)), ImVec2(p1.x + S(2), p1.y + S(4)), Fade(IM_COL32(0, 0, 0, 90), a), S(12));
+        dl->AddRectFilled(ImVec2(p0.x + S(2), p0.y + S(4)), ImVec2(p1.x + S(2), p1.y + S(4)), Fade(IM_COL32(0, 0, 0, IsDark() ? 90 : 30), a), S(12));
         dl->AddRectFilled(p0, p1, Fade(card, a), S(12));
         dl->AddRect(p0, p1, Fade(border, a), S(12), S(1));
         dl->AddRectFilled(ImVec2(p0.x, p0.y + S(10)), ImVec2(p0.x + S(3), p1.y - S(10)), Fade(col, a), S(2));

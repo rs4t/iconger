@@ -34,6 +34,9 @@ void Settings::Load()
     unpinnedIcons     = ReadBool(L"unpinnedIcons", unpinnedIcons);
     GetPrivateProfileStringW(L"iconger", L"iconStyle", L"", buf, (DWORD)std::size(buf), SettingsFile().c_str());
     iconStyle = buf;
+    GetPrivateProfileStringW(L"iconger", L"theme", L"system", buf, (DWORD)std::size(buf), SettingsFile().c_str());
+    theme = buf;
+    if (theme != L"light" && theme != L"dark") theme = L"system";
 }
 
 void Settings::Save() const
@@ -48,4 +51,5 @@ void Settings::Save() const
     WritePrivateProfileStringW(L"iconger", L"lastSeenVersion", lastSeenVersion.c_str(), SettingsFile().c_str());
     WriteBool(L"unpinnedIcons", unpinnedIcons);
     WritePrivateProfileStringW(L"iconger", L"iconStyle", iconStyle.c_str(), SettingsFile().c_str());
+    WritePrivateProfileStringW(L"iconger", L"theme", theme.c_str(), SettingsFile().c_str());
 }

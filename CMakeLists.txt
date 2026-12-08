@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.20)
 #   MINOR  updates: new features, changes, semi-big stuff
 #   PATCH  small updates and fixes
 # Release tags are "v" + this, e.g. v0.2.1. The app shows a BETA badge while MAJOR is 0.
-project(iconger VERSION 0.11.0 LANGUAGES CXX RC)
+project(iconger VERSION 0.12.0 LANGUAGES CXX RC)
 set(ICONGER_VERSION_LABEL "${PROJECT_VERSION}")
 
 set(CMAKE_CXX_STANDARD 17)
@@ -70,6 +70,21 @@ if(NOT EXISTS ${LUCIDE_TTF})
         EXPECTED_HASH SHA256=eaf30a2a0d2ec0cfbf7ab69ed6dc6e39b7e5e2f0255c17856dcb0b73a15584bb
         SHOW_PROGRESS)
 endif()
+# Geist (SIL OFL 1.1, see site/fonts/OFL.txt), the UI font, embedded as resources
+set(GEIST_VERSION 1.9.2)
+set(GEIST_HASH_Regular  2c460a7a71063e53491f343d44b382267bc0cf496e31db64865f962af3152e68)
+set(GEIST_HASH_SemiBold 01923aa148e5202ae70a2e11b2ab4dc41b80bcc374aedccc913d47bb2f591c06)
+set(GEIST_HASH_Bold     1c24df313b8ddc9550e060cfe5321c6374997f2892880af303b5ded45fed2582)
+foreach(w Regular SemiBold Bold)
+    set(GEIST_${w}_TTF ${CMAKE_BINARY_DIR}/geist-${GEIST_VERSION}-${w}.ttf)
+    if(NOT EXISTS ${GEIST_${w}_TTF})
+        file(DOWNLOAD
+            https://cdn.jsdelivr.net/npm/geist@${GEIST_VERSION}/dist/fonts/geist-sans/Geist-${w}.ttf
+            ${GEIST_${w}_TTF}
+            EXPECTED_HASH SHA256=${GEIST_HASH_${w}}
+            SHOW_PROGRESS)
+    endif()
+endforeach()
 # This version's release notes go into the exe for the "What's new" screen
 # (an empty file when there are none, and then the screen is skipped).
 set(ICONGER_NOTES_FILE ${CMAKE_SOURCE_DIR}/.github/release-notes/v${PROJECT_VERSION}.md)
@@ -116,6 +131,7 @@ add_executable(iconger WIN32
     src/app_settings.cpp
     src/app_setup.cpp
     src/app_shell.cpp
+    src/app_tour.cpp
     src/app_update.cpp
     src/library_search.cpp
     src/gfx.cpp

@@ -5,6 +5,9 @@
 
 // Lucide icon font, loaded by ui/theme.cpp via FindResource
 1001 RCDATA "@LUCIDE_TTF@"
+1003 RCDATA "@GEIST_Regular_TTF@"
+1004 RCDATA "@GEIST_SemiBold_TTF@"
+1005 RCDATA "@GEIST_Bold_TTF@"
 
 // This version's release notes, for the "What's new" screen after an update
 1002 RCDATA "@ICONGER_NOTES_FILE@"
