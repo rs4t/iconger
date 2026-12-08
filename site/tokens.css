@@ -1,0 +1,37 @@
+:root {
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.8125rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.25rem; --text-xl: 1.5625rem; --text-2xl: 1.953rem; --text-3xl: 2.441rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --color-error: oklch(52% 0.19 27); --color-success: oklch(50% 0.12 150);
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  /* the app's "calm ink" palette (src/ui/theme.cpp), dark first */
+  --color-paper: #15151e; --color-paper-2: #1d1d28; --color-paper-3: #262633;
+  --color-ink: #ececf3; --color-ink-2: #a3a3b8; --color-muted: #8a8aa0;
+  --color-rule: #2e2e3d; --color-rule-strong: #3c3c50;
+  --color-accent: #f08a4b; --color-accent-hover: #f5a06a; --color-accent-ink: #1a1006; --color-accent-soft: color-mix(in oklab, #f08a4b 16%, transparent);
+  --color-focus: #f08a4b; --color-exp: #9c9cf7;
+  --color-strip: #1a1a24; --color-start: #6e6e85; --color-glyph: #ffffff; --color-shadow: rgb(0 0 0 / 0.45);
+  /* demo colours: the brand-tile swatches and each app's brand colour (Simple Icons tiles) */
+  --demo-blue: #5865f2; --demo-pink: #eb459e; --demo-orange: #f08a4b; --demo-green: #4cc38a;
+  --brand-firefox: #ff7139; --brand-discord: #5865f2; --brand-steam: #000000; --brand-obsidian: #7c3aed;
+  --font-display: "Geist", ui-sans-serif, system-ui, sans-serif; --font-body: "Geist", ui-sans-serif, system-ui, sans-serif; --font-outlier: var(--font-body);
+  --font-mono: "Geist Mono", ui-monospace, monospace;
+  --radius-card: 16px; --radius-control: 10px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: 0 24px 60px -24px var(--color-shadow);
+  --tracking-display: -0.025em; --display-weight: 650;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --color-paper: #f4f4f8; --color-paper-2: #ffffff; --color-paper-3: #e8e8f0;
+    --color-ink: #15151e; --color-ink-2: #4a4a5e; --color-muted: #5e5e74;
+    --color-rule: #d6d6e2; --color-rule-strong: #bdbdce;
+    --color-accent: #b4501a; --color-accent-hover: #9c4414; --color-accent-ink: #ffffff; --color-accent-soft: color-mix(in oklab, #b4501a 12%, transparent);
+    --color-focus: #b4501a; --color-exp: #5b5bd6;
+    --color-strip: #ededf3; --color-start: #a3a3b8; --color-shadow: rgb(20 20 40 / 0.18);
+  }
+}

@@ -18,23 +18,9 @@
     new IntersectionObserver(([e]) => nav.classList.toggle('is-stuck', !e.isIntersecting)).observe(sentinel);
   }
 
-  // ---------- Headings: wrap each word so they can rise one after another ----------
-  $$('section h2.reveal').forEach((h) => {
-    const words = h.textContent.trim().split(/\s+/);
-    h.textContent = '';
-    words.forEach((word, i) => {
-      const w = document.createElement('span');
-      w.className = 'w';
-      w.style.setProperty('--w', i);
-      w.textContent = word;
-      h.append(w, i < words.length - 1 ? ' ' : '');
-    });
-    h.classList.add('split');
-  });
-
   // ---------- Scroll reveals ----------
   const onReveal = new Map(); // element -> callback run once when it comes into view
-  const revealTargets = $$('.reveal, .steps-line');
+  const revealTargets = $$('.reveal');
   if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
@@ -97,25 +83,35 @@
   swatches.forEach((b) => b.addEventListener('click', () => { brandAuto.stop(); applyTile(b); }));
   shapes.forEach((b) => b.addEventListener('click', () => { brandAuto.stop(); applyShape(b); }));
 
-  // Soft light that follows the pointer over cards
-  if (window.matchMedia('(hover: hover)').matches) {
-    $$('.cell, .lib').forEach((card) => {
-      const target = card.classList.contains('lib') ? $('.lib-icon', card) : card;
-      card.addEventListener('pointermove', (e) => {
-        const r = target.getBoundingClientRect();
-        target.style.setProperty('--mx', (e.clientX - r.left) + 'px');
-        target.style.setProperty('--my', (e.clientY - r.top) + 'px');
-      });
+  // ---------- Hero: one taskbar trying on the icon styles ----------
+  const STRIP_STYLES = [['fluent', 'Fluent'], ['whitesur', 'WhiteSur'], ['candy', 'Candy'],
+                        ['papirus', 'Papirus'], ['tela', 'Tela'], ['dashboard', 'Dashboard Icons']];
+  const strip = $('.strip');
+  if (strip) {
+    const icons = $$('[data-strip]', strip);
+    const label = $('[data-strip-style]', strip);
+    let s = 0;
+    // load every style up front so a swap never shows an empty slot
+    STRIP_STYLES.forEach(([style]) => icons.forEach((im) => { new Image().src = 'img/libraries/' + im.dataset.strip + '-' + style + '.svg'; }));
+    autoplay(strip, 2200, () => {
+      s = (s + 1) % STRIP_STYLES.length;
+      const [style, name] = STRIP_STYLES[s];
+      strip.classList.add('is-swapping');
+      setTimeout(() => {
+        icons.forEach((im) => { im.src = 'img/libraries/' + im.dataset.strip + '-' + style + '.svg'; });
+        label.textContent = name;
+        strip.classList.remove('is-swapping');
+      }, 180);
     });
   }
 
   // ---------- One app, seven styles ----------
-  // Simple Icons are one-colour logos: Iconger puts them on a tile in the brand's colour.
-  const BRAND = { firefox: '#FF7139', discord: '#5865F2', steam: '#000000', obsidian: '#7C3AED' };
-  const APPS = Object.keys(BRAND);
+  // Simple Icons are one-colour logos: Iconger puts them on a tile in the brand's colour
+  // (the colours are tokens in styles.css, picked by data-app).
+  const APPS = ['firefox', 'discord', 'steam', 'obsidian'];
   const APP_NAMES = { firefox: 'Firefox', discord: 'Discord', steam: 'Steam', obsidian: 'Obsidian' };
   const libs = $$('.lib');
-  libs.forEach((li, index) => {
+  libs.forEach((li) => {
     const slot = $('.lib-icon', li);
     const lib = li.dataset.lib;
     APPS.forEach((app, n) => {
@@ -125,10 +121,9 @@
       if (lib === 'simple') {
         el = document.createElement('span');
         el.className = 'tile';
-        el.style.setProperty('--tile', BRAND[app]);
         const glyph = document.createElement('span');
         glyph.className = 'glyph';
-        glyph.style.setProperty('--glyph', 'url(' + src + ')');
+        glyph.dataset.glyph = app;
         el.appendChild(glyph);
       } else {
         el = document.createElement('img');
@@ -140,7 +135,6 @@
         el.loading = 'lazy';
       }
       el.dataset.app = app;
-      el.style.setProperty('--i', index);
       slot.appendChild(el);
     });
   });

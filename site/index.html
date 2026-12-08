@@ -3,14 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Iconger – Custom Windows Taskbar Icons</title>
+  <title>Iconger: custom Windows taskbar icons</title>
   <meta name="description" content="Change the icons on your Windows 10 and 11 taskbar. About 40,000 free icons, colour adjustments, and every original backed up. No installer.">
   <link rel="canonical" href="https://iconger.egorz.com/">
-  <meta name="theme-color" content="#110f14">
-  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#15151e" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f4f4f8" media="(prefers-color-scheme: light)">
+  <meta name="color-scheme" content="dark light">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Iconger">
-  <meta property="og:title" content="Iconger – Custom Windows Taskbar Icons">
+  <meta property="og:title" content="Iconger: custom Windows taskbar icons">
   <meta property="og:description" content="Change the icons on your Windows 10 and 11 taskbar. About 40,000 free icons, colour adjustments, and every original backed up. No installer.">
   <meta property="og:url" content="https://iconger.egorz.com/">
   <meta property="og:image" content="https://iconger.egorz.com/img/og-image.jpg">
@@ -18,7 +19,7 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Iconger's icon editor changing Firefox's taskbar icon">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Iconger – Custom Windows Taskbar Icons">
+  <meta name="twitter:title" content="Iconger: custom Windows taskbar icons">
   <meta name="twitter:description" content="Change the icons on your Windows 10 and 11 taskbar. About 40,000 free icons, colour adjustments, and every original backed up. No installer.">
   <meta name="twitter:image" content="https://iconger.egorz.com/img/og-image.jpg">
   <meta name="twitter:image:alt" content="Iconger's icon editor changing Firefox's taskbar icon">
@@ -31,7 +32,7 @@
     "url": "https://iconger.egorz.com/",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Windows 10, Windows 11",
-    "softwareVersion": "0.9.0",
+    "softwareVersion": "0.11.0",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "isAccessibleForFree": true,
     "downloadUrl": "https://github.com/rs4t/iconger/releases/latest/download/iconger.exe",
@@ -52,7 +53,7 @@
   <a class="skip" href="#main">Skip to content</a>
 
   <header class="nav" id="top">
-    <div class="wrap nav-row">
+    <div class="container nav-row">
       <a class="brand" href="#top" aria-label="Iconger, back to top">
         <img src="img/iconger-256.png" width="28" height="28" alt="Iconger logo">
         <span translate="no">Iconger</span>
@@ -79,86 +80,86 @@
   <div class="nav-sentinel" aria-hidden="true"></div>
 
   <main id="main">
-    <!-- Hero -->
-    <section class="hero wrap">
+    <!-- Hero: the words on the left, the app on the right, its taskbar trying on styles -->
+    <section class="hero container" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <h1 class="enter" style="--i:0">Change your Windows taskbar icons.</h1>
-        <p class="lead enter" style="--i:1">About 40,000 ready-made icons, or your own, for any app pinned to your taskbar. Free for Windows 10 and 11.</p>
-        <ul class="hero-points enter" style="--i:2">
-          <li><svg class="i i-sm" aria-hidden="true"><use href="icons.svg#i-tick-circle"/></svg>About 40,000 icons in 12 styles</li>
-          <li><svg class="i i-sm" aria-hidden="true"><use href="icons.svg#i-tick-circle"/></svg>Colour adjustments</li>
-          <li><svg class="i i-sm" aria-hidden="true"><use href="icons.svg#i-tick-circle"/></svg>Backup and restore</li>
-          <li><svg class="i i-sm" aria-hidden="true"><use href="icons.svg#i-tick-circle"/></svg>No installer</li>
-        </ul>
-        <div class="hero-cta enter" style="--i:3">
+        <h1 id="hero-title">Change your Windows taskbar icons.</h1>
+        <p class="lead">About 40,000 free icons for any app on your taskbar.</p>
+        <div class="hero-cta">
           <a class="btn btn-primary btn-lg" href="https://github.com/rs4t/iconger/releases/latest/download/iconger.exe" data-download>
             <svg class="i" aria-hidden="true"><use href="icons.svg#i-windows"/></svg>
             Download for Windows
           </a>
           <a class="btn btn-ghost btn-lg" href="https://github.com/rs4t/iconger">View source</a>
         </div>
-        <p class="release-meta enter" style="--i:4" data-release-meta>Single portable .exe, no installer</p>
+        <p class="release-meta" data-release-meta>Single portable .exe, no installer</p>
       </div>
-      <figure class="hero-shot shot-frame">
-        <img src="img/shots/editor.webp" width="1920" height="1270" alt="Iconger's icon editor: Firefox's current icon next to the new one, colour sliders on the left and icons to choose from on the right." fetchpriority="high">
-      </figure>
+      <div class="hero-stage">
+        <picture class="hero-shot">
+          <source media="(prefers-color-scheme: light)" srcset="img/shots/editor-light.webp">
+          <img src="img/shots/editor.webp" width="1920" height="1270" alt="Iconger changing Firefox's icon: the taskbar copy at the top, the current icon next to a recoloured new one, and icons to choose from." fetchpriority="high">
+        </picture>
+        <figure class="strip" aria-label="One taskbar, shown in different icon styles">
+          <div class="strip-bar">
+            <span class="strip-start" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+            <img data-strip="firefox" src="img/libraries/firefox-fluent.svg" width="40" height="40" alt="Firefox">
+            <img data-strip="discord" src="img/libraries/discord-fluent.svg" width="40" height="40" alt="Discord">
+            <img data-strip="steam" src="img/libraries/steam-fluent.svg" width="40" height="40" alt="Steam">
+            <img data-strip="obsidian" src="img/libraries/obsidian-fluent.svg" width="40" height="40" alt="Obsidian">
+          </div>
+          <figcaption class="strip-caption"><span data-strip-style>Fluent</span> style</figcaption>
+        </figure>
+      </div>
     </section>
 
     <!-- Numbers -->
-    <section class="stats wrap" aria-label="Iconger in numbers">
-      <div class="stat stat-live reveal" style="--i:0">
+    <section class="stats container" aria-label="Iconger in numbers">
+      <div class="stat stat-live reveal">
         <span class="stat-value" data-stat="downloads">&nbsp;</span>
         <span class="stat-label">downloads</span>
       </div>
-      <div class="stat stat-live reveal" style="--i:1">
+      <div class="stat stat-live reveal">
         <span class="stat-value" data-stat="stars-num">&nbsp;</span>
         <span class="stat-label">stars on GitHub</span>
       </div>
-      <div class="stat reveal" style="--i:2">
-        <span class="stat-value">7</span>
+      <div class="stat reveal">
+        <span class="stat-value">12</span>
         <span class="stat-label">free icon libraries</span>
       </div>
-      <div class="stat reveal" style="--i:3">
+      <div class="stat reveal">
         <span class="stat-value">MIT</span>
         <span class="stat-label">open source license</span>
       </div>
     </section>
 
     <!-- How it works -->
-    <section class="section wrap" id="how" aria-labelledby="how-title">
+    <section class="section container how" id="how" aria-labelledby="how-title">
       <h2 id="how-title" class="reveal">Three clicks, no setup.</h2>
-      <div class="steps-wrap">
       <ol class="steps">
-        <li class="step reveal" style="--i:0">
-          <span class="step-node"><svg class="i" aria-hidden="true"><use href="icons.svg#i-monitor"/></svg></span>
-          <h3>Pick an app</h3>
-          <p>Iconger lists everything pinned to your taskbar, with the icon each one has now.</p>
+        <li class="step reveal">
+          <h3>Click an app on your taskbar</h3>
+          <p>Iconger shows your taskbar as it is, in the same order, with the icon each app has now.</p>
         </li>
-        <li class="step reveal" style="--i:1">
-          <span class="step-node"><svg class="i" aria-hidden="true"><use href="icons.svg#i-search-normal"/></svg></span>
+        <li class="step reveal">
           <h3>Choose an icon</h3>
           <p>Matches from twelve icon libraries, the app's own spare icons, or any file you have.</p>
         </li>
-        <li class="step reveal" style="--i:2">
-          <span class="step-node"><svg class="i" aria-hidden="true"><use href="icons.svg#i-tick-circle"/></svg></span>
+        <li class="step reveal">
           <h3>Apply</h3>
           <p>The taskbar shows it right away. The original is backed up first, so you can always go back.</p>
         </li>
       </ol>
-      <div class="steps-line" aria-hidden="true"><span></span></div>
-      </div>
     </section>
 
-    <!-- Features (bento) -->
-    <section class="section wrap" id="features" aria-labelledby="features-title">
-      <p class="eyebrow reveal">Features</p>
+    <!-- Features -->
+    <section class="section container" id="features" aria-labelledby="features-title">
       <h2 id="features-title" class="reveal">Everything an icon needs.</h2>
-      <div class="bento">
-        <article class="cell cell-adjust reveal" style="--i:0">
-          <div class="adjust-demo">
+      <div class="demos">
+        <article class="demo cell-adjust reveal">
+          <div class="demo-stage adjust-demo">
             <img class="adjust-img" loading="lazy" src="img/libraries/firefox-dashboard.svg" width="160" height="160" alt="Firefox icon showing the selected colour look">
           </div>
-          <div class="cell-text">
+          <div class="demo-text">
             <h3>Adjust any icon</h3>
             <p>Hue, saturation, brightness, contrast and tint, or a one-click look. Even for the icon an app already has.</p>
             <div class="chips" role="group" aria-label="Try a look on the Firefox icon">
@@ -172,20 +173,20 @@
           </div>
         </article>
 
-        <article class="cell cell-brand reveal" style="--i:1">
-          <div class="brand-demo" aria-hidden="true">
-            <span class="brand-tile" data-shape="square" style="--tile:#5865F2">
-              <span class="glyph" style="--glyph:url(img/libraries/discord-simple.svg)"></span>
+        <article class="demo cell-brand reveal">
+          <div class="demo-stage brand-demo" aria-hidden="true">
+            <span class="brand-tile" data-shape="square">
+              <span class="glyph"></span>
             </span>
           </div>
-          <div class="cell-text">
+          <div class="demo-text">
             <h3>Brand logos, your colours</h3>
             <p>Put a logo on a square or round tile in any colour, or drop the tile and colour the logo.</p>
             <div class="swatches" role="group" aria-label="Tile colour">
-              <button type="button" class="swatch" style="--c:#5865F2" data-tile="#5865F2" aria-label="Brand blue" aria-pressed="true"></button>
-              <button type="button" class="swatch" style="--c:#eb459e" data-tile="#eb459e" aria-label="Pink" aria-pressed="false"></button>
-              <button type="button" class="swatch" style="--c:#ff8a3d" data-tile="#ff8a3d" aria-label="Tangerine" aria-pressed="false"></button>
-              <button type="button" class="swatch" style="--c:#4cc38a" data-tile="#4cc38a" aria-label="Green" aria-pressed="false"></button>
+              <button type="button" class="swatch" data-swatch="blue" data-tile="#5865F2" aria-label="Brand blue" aria-pressed="true"></button>
+              <button type="button" class="swatch" data-swatch="pink" data-tile="#eb459e" aria-label="Pink" aria-pressed="false"></button>
+              <button type="button" class="swatch" data-swatch="orange" data-tile="#f08a4b" aria-label="Orange" aria-pressed="false"></button>
+              <button type="button" class="swatch" data-swatch="green" data-tile="#4cc38a" aria-label="Green" aria-pressed="false"></button>
             </div>
             <div class="chips" role="group" aria-label="Tile shape">
               <button type="button" class="chip" data-shape="square" aria-pressed="true">Square</button>
@@ -194,84 +195,126 @@
             </div>
           </div>
         </article>
+      </div>
 
-        <article class="cell cell-backup reveal" style="--i:2">
-          <svg class="i i-lg" aria-hidden="true"><use href="icons.svg#i-archive-tick"/></svg>
+      <ul class="facts-grid">
+        <li class="fact reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-monitor"/></svg>
+          <h3>Your taskbar, in the app</h3>
+          <p>Pick apps from a copy of your taskbar, in its real order. The new icon shows there live before you apply it.</p>
+        </li>
+        <li class="fact reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-archive-tick"/></svg>
           <h3>Every original, backed up</h3>
-          <p>Before the first change, exactly as it was. Restore one app or all of them from the Restore page.</p>
-        </article>
-
-        <article class="cell cell-files reveal" style="--i:3">
-          <svg class="i i-lg" aria-hidden="true"><use href="icons.svg#i-folder-open"/></svg>
+          <p>Before the first change, exactly as it was. Restore one app or all of them, and search the list.</p>
+        </li>
+        <li class="fact reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-folder-open"/></svg>
           <h3>The app's own icons, or yours</h3>
-          <p>Many apps ship spare icons (Firefox has about 15). Or drop in any file you like.</p>
-          <ul class="filetypes" aria-label="Supported files" translate="no">
-            <li>.png</li><li>.jpg</li><li>.ico</li><li>.exe</li><li>.dll</li>
-          </ul>
-        </article>
-
-        <article class="cell cell-move reveal" style="--i:4">
-          <svg class="i i-lg" aria-hidden="true"><use href="icons.svg#i-export-arrow-01"/></svg>
+          <p>Many apps ship spare icons (Firefox has about 15). Or drop in a <span translate="no">.png</span>, <span translate="no">.jpg</span>, <span translate="no">.ico</span>, <span translate="no">.exe</span> or <span translate="no">.dll</span>.</p>
+        </li>
+        <li class="fact reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-colorfilter"/></svg>
+          <h3>Light and dark</h3>
+          <p>Iconger follows your Windows theme, or you pick one. The sidebar has a one-click switch.</p>
+        </li>
+        <li class="fact reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-magic-star"/></svg>
+          <h3>A short tour to start</h3>
+          <p>The first time, Iconger points at each part of the app. Take the tour again from Settings any time.</p>
+        </li>
+        <li class="fact reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-export-arrow-01"/></svg>
           <h3>Take your setup along</h3>
           <p>Export every custom icon to one file. Import it on another PC.</p>
-        </article>
-
-        <article class="cell cell-update reveal" style="--i:5">
-          <svg class="i i-lg" aria-hidden="true"><use href="icons.svg#i-refresh-circle"/></svg>
+        </li>
+        <li class="fact reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-refresh-circle"/></svg>
           <h3>Stays up to date</h3>
           <p>Asks before installing a new version, checks the download, and shows what's new.</p>
-        </article>
-
-        <article class="cell cell-running reveal" style="--i:6">
-          <svg class="i i-lg" aria-hidden="true"><use href="icons.svg#i-flash"/></svg>
-          <h3>Apps that aren't pinned <span class="badge">Experimental</span></h3>
-          <p>Give a new icon to apps that only show on the taskbar while they run. Off until you turn it on in Settings.</p>
-        </article>
-      </div>
+        </li>
+        <li class="fact fact-exp reveal">
+          <svg class="i" aria-hidden="true"><use href="icons.svg#i-flash"/></svg>
+          <h3>Apps that aren't pinned</h3>
+          <p>Experimental: give a new icon to apps that only show on the taskbar while they run. Off until you turn it on in Settings.</p>
+        </li>
+      </ul>
     </section>
 
     <!-- Screenshots -->
-    <section class="section wrap" id="screenshots" aria-labelledby="shots-title">
+    <section class="section container" id="screenshots" aria-labelledby="shots-title">
       <h2 id="shots-title" class="reveal">A closer look.</h2>
       <div class="shots-layout">
-        <div class="tabs reveal" role="tablist" aria-label="Screenshots" aria-orientation="vertical">
+        <div class="tabs reveal" role="tablist" aria-label="Screenshots">
           <button type="button" role="tab" id="tab-home" aria-controls="shot-panel" aria-selected="true" data-shot="0">
             <span class="tab-title">Pinned apps</span>
-            <span class="tab-text"><span>Every app on your taskbar, and the ones running now.</span></span>
             <span class="tab-progress" aria-hidden="true"></span>
           </button>
           <button type="button" role="tab" id="tab-editor" aria-controls="shot-panel" aria-selected="false" tabindex="-1" data-shot="1">
             <span class="tab-title">Icon editor</span>
-            <span class="tab-text"><span>Preview any icon next to the current one. Nothing changes until you press Apply.</span></span>
             <span class="tab-progress" aria-hidden="true"></span>
           </button>
           <button type="button" role="tab" id="tab-restore" aria-controls="shot-panel" aria-selected="false" tabindex="-1" data-shot="2">
             <span class="tab-title">Restore</span>
-            <span class="tab-text"><span>Every original icon, ready to put back. One app or all at once.</span></span>
             <span class="tab-progress" aria-hidden="true"></span>
           </button>
           <button type="button" role="tab" id="tab-settings" aria-controls="shot-panel" aria-selected="false" tabindex="-1" data-shot="3">
             <span class="tab-title">Settings</span>
-            <span class="tab-text"><span>Updates, the Start menu entry, and export or import of your setup.</span></span>
+            <span class="tab-progress" aria-hidden="true"></span>
+          </button>
+          <button type="button" role="tab" id="tab-tour" aria-controls="shot-panel" aria-selected="false" tabindex="-1" data-shot="4">
+            <span class="tab-title">Guided tour</span>
             <span class="tab-progress" aria-hidden="true"></span>
           </button>
         </div>
         <div class="shot-stage reveal" id="shot-panel" role="tabpanel" aria-labelledby="tab-home">
-          <figure class="shot-frame shots">
-            <img class="shot is-on" src="img/shots/home.webp" width="1920" height="1270" loading="lazy" alt="The Pinned apps page: Claude, File Explorer and Obsidian with custom icons, and Firefox under Running now.">
-            <img class="shot" src="img/shots/editor.webp" width="1920" height="1270" loading="lazy" alt="The icon editor for Firefox: the current icon next to a recoloured new one, colour sliders, and icons to choose from.">
-            <img class="shot" src="img/shots/restore.webp" width="1920" height="1270" loading="lazy" alt="The Restore page listing four apps with a Restore button each, and Restore all.">
-            <img class="shot" src="img/shots/settings.webp" width="1920" height="1270" loading="lazy" alt="The Settings page: icon libraries, updates and Start menu, and export or import of your setup.">
-          </figure>
+          <div class="shots">
+            <figure class="shot is-on">
+              <picture>
+                <source media="(prefers-color-scheme: light)" srcset="img/shots/home-light.webp">
+                <img src="img/shots/home.webp" width="1920" height="1270" loading="lazy" alt="The Pinned apps page: a copy of the taskbar with the pinned apps in order, and a hint to pick one.">
+              </picture>
+              <figcaption>Every app on your taskbar, in the same order. Apps with a purple dot run without being pinned.</figcaption>
+            </figure>
+            <figure class="shot">
+              <picture>
+                <source media="(prefers-color-scheme: light)" srcset="img/shots/editor-light.webp">
+                <img src="img/shots/editor.webp" width="1920" height="1270" loading="lazy" alt="The icon editor for Firefox below the taskbar: the current icon next to a recoloured new one, colour sliders, and icons to choose from.">
+              </picture>
+              <figcaption>Preview any icon next to the current one. Nothing changes until you press Apply.</figcaption>
+            </figure>
+            <figure class="shot">
+              <picture>
+                <source media="(prefers-color-scheme: light)" srcset="img/shots/restore-light.webp">
+                <img src="img/shots/restore.webp" width="1920" height="1270" loading="lazy" alt="The Restore page: a search field and a list of changed apps, each showing its icon now and the original it goes back to.">
+              </picture>
+              <figcaption>Every original icon, ready to put back. One app or all at once.</figcaption>
+            </figure>
+            <figure class="shot">
+              <picture>
+                <source media="(prefers-color-scheme: light)" srcset="img/shots/settings-light.webp">
+                <img src="img/shots/settings.webp" width="1920" height="1270" loading="lazy" alt="The Settings page in groups: Appearance with the theme switch, Icons, and Experimental.">
+              </picture>
+              <figcaption>Theme, icon libraries, updates, and export or import of your setup.</figcaption>
+            </figure>
+            <figure class="shot">
+              <picture>
+                <source media="(prefers-color-scheme: light)" srcset="img/shots/tour-light.webp">
+                <img src="img/shots/tour.webp" width="1920" height="1270" loading="lazy" alt="The guided tour: the taskbar outlined, with a card explaining it, step 1 of 6.">
+              </picture>
+              <figcaption>A short tour the first time you open Iconger, pointing at the real parts of the app.</figcaption>
+            </figure>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- Libraries -->
-    <section class="section wrap" id="libraries" aria-labelledby="lib-title">
-      <p class="eyebrow reveal">Icon libraries</p>
-      <h2 id="lib-title" class="reveal">One app, twelve styles.</h2>
-      <p class="section-lead reveal">Iconger searches twelve free icon libraries by the app's name. Seven are below; the others are SVG Logos, Arcticons, CoreUI Brands, Font Awesome Brands and Boxicons. Pick one style to keep every app matching. Only the icons you look at are downloaded.</p>
+    <section class="section container" id="libraries" aria-labelledby="lib-title">
+      <div class="section-head">
+        <h2 id="lib-title" class="reveal">One app, twelve styles.</h2>
+        <p class="section-lead reveal">Iconger searches twelve free icon libraries by the app's name. Seven are below; the others are SVG Logos, Arcticons, CoreUI Brands, Font Awesome Brands and Boxicons. Pick one style to keep every app matching. Only the icons you look at are downloaded.</p>
+      </div>
       <div class="app-switch reveal" role="group" aria-label="Show icons for">
         <button type="button" class="chip" data-app="firefox" aria-pressed="true">Firefox</button>
         <button type="button" class="chip" data-app="discord" aria-pressed="false">Discord</button>
@@ -279,38 +322,38 @@
         <button type="button" class="chip" data-app="obsidian" aria-pressed="false">Obsidian</button>
       </div>
       <ul class="libs">
-        <li class="lib reveal" style="--i:0" data-lib="dashboard" data-brand="">
-          <span class="lib-icon" role="img" aria-label="Firefox icon from Dashboard Icons"><img class="is-on" data-app="firefox" style="--i:0" src="img/libraries/firefox-dashboard.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Dashboard Icons style"></span>
+        <li class="lib reveal" data-lib="dashboard">
+          <span class="lib-icon" role="img" aria-label="Firefox icon from Dashboard Icons"><img class="is-on" data-app="firefox" src="img/libraries/firefox-dashboard.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Dashboard Icons style"></span>
           <a href="https://github.com/homarr-labs/dashboard-icons">Dashboard Icons</a>
           <span class="lib-meta">Full-colour logos, Apache-2.0</span>
         </li>
-        <li class="lib reveal" style="--i:1" data-lib="whitesur">
-          <span class="lib-icon" role="img" aria-label="Firefox icon from WhiteSur"><img class="is-on" data-app="firefox" style="--i:1" src="img/libraries/firefox-whitesur.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the WhiteSur style"></span>
+        <li class="lib reveal" data-lib="whitesur">
+          <span class="lib-icon" role="img" aria-label="Firefox icon from WhiteSur"><img class="is-on" data-app="firefox" src="img/libraries/firefox-whitesur.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the WhiteSur style"></span>
           <a href="https://github.com/vinceliuice/WhiteSur-icon-theme">WhiteSur</a>
           <span class="lib-meta">macOS-like, GPL-3.0</span>
         </li>
-        <li class="lib reveal" style="--i:2" data-lib="fluent">
-          <span class="lib-icon" role="img" aria-label="Firefox icon from Fluent"><img class="is-on" data-app="firefox" style="--i:2" src="img/libraries/firefox-fluent.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Fluent style"></span>
+        <li class="lib reveal" data-lib="fluent">
+          <span class="lib-icon" role="img" aria-label="Firefox icon from Fluent"><img class="is-on" data-app="firefox" src="img/libraries/firefox-fluent.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Fluent style"></span>
           <a href="https://github.com/vinceliuice/Fluent-icon-theme">Fluent</a>
           <span class="lib-meta">Windows-like, GPL-3.0</span>
         </li>
-        <li class="lib reveal" style="--i:3" data-lib="papirus">
-          <span class="lib-icon" role="img" aria-label="Firefox icon from Papirus"><img class="is-on" data-app="firefox" style="--i:3" src="img/libraries/firefox-papirus.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Papirus style"></span>
+        <li class="lib reveal" data-lib="papirus">
+          <span class="lib-icon" role="img" aria-label="Firefox icon from Papirus"><img class="is-on" data-app="firefox" src="img/libraries/firefox-papirus.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Papirus style"></span>
           <a href="https://github.com/PapirusDevelopmentTeam/papirus-icon-theme">Papirus</a>
           <span class="lib-meta">Flat, GPL-3.0</span>
         </li>
-        <li class="lib reveal" style="--i:4" data-lib="tela">
-          <span class="lib-icon" role="img" aria-label="Firefox icon from Tela"><img class="is-on" data-app="firefox" style="--i:4" src="img/libraries/firefox-tela.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Tela style"></span>
+        <li class="lib reveal" data-lib="tela">
+          <span class="lib-icon" role="img" aria-label="Firefox icon from Tela"><img class="is-on" data-app="firefox" src="img/libraries/firefox-tela.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Tela style"></span>
           <a href="https://github.com/vinceliuice/Tela-icon-theme">Tela</a>
           <span class="lib-meta">Flat tiles, GPL-3.0</span>
         </li>
-        <li class="lib reveal" style="--i:5" data-lib="candy">
-          <span class="lib-icon" role="img" aria-label="Firefox icon from Candy"><img class="is-on" data-app="firefox" style="--i:5" src="img/libraries/firefox-candy.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Candy style"></span>
+        <li class="lib reveal" data-lib="candy">
+          <span class="lib-icon" role="img" aria-label="Firefox icon from Candy"><img class="is-on" data-app="firefox" src="img/libraries/firefox-candy.svg" width="96" height="96" loading="lazy" decoding="async" alt="Firefox icon in the Candy style"></span>
           <a href="https://github.com/EliverLara/candy-icons">Candy</a>
           <span class="lib-meta">Neon gradients, GPL-3.0</span>
         </li>
-        <li class="lib reveal" style="--i:6" data-lib="simple">
-          <span class="lib-icon" role="img" aria-label="Firefox icon from Simple Icons"><span class="tile is-on" data-app="firefox" style="--i:6;--tile:#FF7139"><span class="glyph" style="--glyph:url(img/libraries/firefox-simple.svg)"></span></span></span>
+        <li class="lib reveal" data-lib="simple">
+          <span class="lib-icon" role="img" aria-label="Firefox icon from Simple Icons"><span class="tile is-on" data-app="firefox"><span class="glyph" data-glyph="firefox"></span></span></span>
           <a href="https://github.com/simple-icons/simple-icons">Simple Icons</a>
           <span class="lib-meta">Brand tiles, CC0</span>
         </li>
@@ -319,17 +362,17 @@
     </section>
 
     <!-- Safety + requirements -->
-    <section class="section wrap safety" id="safety" aria-labelledby="safety-title">
+    <section class="section container safety" id="safety" aria-labelledby="safety-title">
       <div class="safety-main">
         <h2 id="safety-title" class="reveal">Safe to try.</h2>
         <ul class="facts">
-          <li class="reveal" style="--i:0"><svg class="i" aria-hidden="true"><use href="icons.svg#i-archive-tick"/></svg><div><strong>Nothing is lost.</strong> Iconger only changes the icon of the taskbar shortcut. App files are never touched, and every original icon is backed up first.</div></li>
-          <li class="reveal" style="--i:1"><svg class="i" aria-hidden="true"><use href="icons.svg#i-lock"/></svg><div><strong>No installer, no admin rights.</strong> One portable file. Its settings and icons live in <code translate="no">%LOCALAPPDATA%\Iconger</code>.</div></li>
-          <li class="reveal" style="--i:2"><svg class="i" aria-hidden="true"><use href="icons.svg#i-code"/></svg><div><strong>Open source.</strong> Every line is on GitHub under the MIT license, and each release is built there from that code.</div></li>
-          <li class="reveal" style="--i:3"><svg class="i" aria-hidden="true"><use href="icons.svg#i-shield-tick"/></svg><div><strong>Checked updates.</strong> An update is only installed after you say yes, and only if its size and SHA-256 match.</div></li>
+          <li class="reveal"><svg class="i" aria-hidden="true"><use href="icons.svg#i-archive-tick"/></svg><div><strong>Nothing is lost.</strong> Iconger only changes the icon of the taskbar shortcut. App files are never touched, and every original icon is backed up first.</div></li>
+          <li class="reveal"><svg class="i" aria-hidden="true"><use href="icons.svg#i-lock"/></svg><div><strong>No installer, no admin rights.</strong> One portable file. Its settings and icons live in <code translate="no">%LOCALAPPDATA%\Iconger</code>.</div></li>
+          <li class="reveal"><svg class="i" aria-hidden="true"><use href="icons.svg#i-code"/></svg><div><strong>Open source.</strong> Every line is on GitHub under the MIT license, and each release is built there from that code.</div></li>
+          <li class="reveal"><svg class="i" aria-hidden="true"><use href="icons.svg#i-shield-tick"/></svg><div><strong>Checked updates.</strong> An update is only installed after you say yes, and only if its size and SHA-256 match.</div></li>
         </ul>
       </div>
-      <aside class="safety-side reveal" style="--i:2" aria-labelledby="req-title">
+      <aside class="safety-side reveal" aria-labelledby="req-title">
         <h3 id="req-title">Requirements</h3>
         <dl class="reqs">
           <div><dt>Windows</dt><dd>10 or 11, 64-bit</dd></div>
@@ -337,17 +380,80 @@
           <div><dt>Internet</dt><dd>Only for icon libraries and update checks</dd></div>
         </dl>
         <h3 class="smartscreen-title">“Windows protected your PC”?</h3>
-        <p>Iconger isn't code-signed yet, so SmartScreen may warn you the first time. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+        <p>Iconger isn’t code-signed yet, so SmartScreen may warn you the first time. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
       </aside>
     </section>
 
     <!-- Changelog -->
-    <section class="section wrap" id="changelog" aria-labelledby="changelog-title">
-      <h2 id="changelog-title" class="reveal">What's new.</h2>
+    <section class="section container" id="changelog" aria-labelledby="changelog-title">
+      <h2 id="changelog-title" class="reveal">What’s new.</h2>
       <div class="releases" data-releases>
 <!-- releases:start -->
         <details class="release" open>
-          <summary><span class="release-version" translate="no">v0.9.0</span><time class="release-date" datetime="2026-09-26T15:02:00Z">Sep 26, 2026</time><span class="release-latest">Latest</span><span class="release-summary">Back up your icons, move them to another PC, and give brand logos the background you want.</span></summary>
+          <summary><span class="release-version" translate="no">v0.11.0</span><time class="release-date" datetime="2026-12-01T08:52:40Z">Dec 1, 2026</time><span class="release-latest">Latest</span><span class="release-summary">Tint any icon with your Windows accent colour.</span></summary>
+          <div class="release-body">
+<p>Tint any icon with your Windows accent colour.</p>
+<h3>New</h3>
+<ul>
+<li>Under <strong>Adjust → Tint</strong> there's now a <strong>Use my Windows accent colour</strong> button, with a dot showing that colour. One click tints the icon you're editing with the colour Windows uses for Start and the taskbar, so your icons can match your setup. Preview it, then Apply as usual.</li>
+<li>It takes the colour as it is when you click. If you change your accent colour later, open the app again and click the button once more.</li>
+</ul>
+<p>Your backups and settings carry over.</p>
+          </div>
+        </details>
+        <details class="release reveal" style="--i:1">
+          <summary><span class="release-version" translate="no">v0.10.0</span><time class="release-date" datetime="2026-12-01T08:34:55Z">Dec 1, 2026</time><span class="release-summary">Five more icon libraries: about 40,000 icons in twelve styles.</span></summary>
+          <div class="release-body">
+<p>Five more icon libraries: about 40,000 icons in twelve styles.</p>
+<h3>New icon libraries</h3>
+<ul>
+<li><strong>SVG Logos</strong>: full-colour brand logos (CC0). Iconger picks each brand's square symbol, not its wide wordmark.</li>
+<li><strong>Arcticons</strong>: line-art app icons, more than 15,000 of them (CC BY-SA 4.0).</li>
+<li><strong>CoreUI Brands</strong>, <strong>Font Awesome Brands</strong> and <strong>Boxicons Logos</strong>: one-colour brand marks (CC0 and CC BY 4.0).</li>
+</ul>
+<p>The one-colour ones (Arcticons and the three brand-mark sets) work like Simple Icons: the logo sits on a tile, and the Background controls change its shape (square, circle or none) and colour.</p>
+<p>Each library has its own chip under the search, so you can keep to one style or browse a whole pack, like the others. With "All styles", every app now shows up to 4 matches from each of the twelve libraries.</p>
+<p>The new libraries are the logo sets listed on shadcn.io/icons, downloaded straight from their own projects. Only the icons you look at are downloaded.</p>
+<p>Your backups and settings carry over.</p>
+          </div>
+        </details>
+        <details class="release reveal" style="--i:2">
+          <summary><span class="release-version" translate="no">v0.9.2</span><time class="release-date" datetime="2026-11-30T14:28:39Z">Nov 30, 2026</time><span class="release-summary">Keep every app in the same icon style.</span></summary>
+          <div class="release-body">
+<p>Keep every app in the same icon style.</p>
+<h3>New</h3>
+<ul>
+<li><strong>Pick a style.</strong> Under the icon search there's now a row of styles: All styles, Dashboard Icons, WhiteSur, Fluent, Papirus, Tela, Candy and Simple Icons. Pick one and every app shows only icons from that pack, so your whole taskbar can match. Iconger remembers your pick for the next app and the next time you open it. (Thanks to ForgottenHero for the idea, issue #1.)</li>
+<li><strong>Browse a whole pack.</strong> With a style picked, clear the search box to see every icon in it, A to Z, 120 at a time ("Show more" loads the next ones). Only the icons on screen are downloaded.</li>
+<li>Typing a style's name in the search box, like "Candy", picks that style.</li>
+</ul>
+<p>Your backups and settings carry over.</p>
+          </div>
+        </details>
+        <details class="release reveal" style="--i:3">
+          <summary><span class="release-version" translate="no">v0.9.1</span><time class="release-date" datetime="2026-11-30T13:43:15Z">Nov 30, 2026</time><span class="release-summary">Fixes and tidying, and Iconger stays quieter while it sits open.</span></summary>
+          <div class="release-body">
+<p>Fixes and tidying, and Iconger stays quieter while it sits open.</p>
+<h3>Fixed</h3>
+<ul>
+<li>An old leftover shortcut could show as pinned when its name is the end of another pin's name (for example <code>Code.lnk</code> next to <code>Visual Studio Code.lnk</code>). Editing it did nothing. Iconger now tells them apart.</li>
+<li>After a graphics driver update or GPU reset, Iconger's window could stay black. It now restarts itself instead.</li>
+<li>If the Simple Icons library ever sends data in an unexpected shape, Iconger skips those entries instead of closing.</li>
+<li>"Restart Explorer" only touches your own Explorer, never that of another user signed in on the same PC.</li>
+<li>"Clear downloaded icons" while the icon libraries were still loading could bring the old, deleted list back.</li>
+<li>Closing Iconger while a download was still running could, rarely, end in a silent crash.</li>
+<li>Experimental feature: if an app changed its own icon while yours was on, restoring could leave its window without an icon.</li>
+</ul>
+<h3>Changed</h3>
+<ul>
+<li>Icon files in <code>%LOCALAPPDATA%\Iconger\icons</code> that no pin, backup or app uses any more now go to the Recycle Bin when you open Iconger.</li>
+<li>While the window is open and idle, Iconger no longer redraws every 2 seconds, and only checks for newly opened apps while that list is on screen.</li>
+</ul>
+<p>Your backups and settings carry over.</p>
+          </div>
+        </details>
+        <details class="release reveal" style="--i:4">
+          <summary><span class="release-version" translate="no">v0.9.0</span><time class="release-date" datetime="2026-09-26T15:02:00Z">Sep 26, 2026</time><span class="release-summary">Back up your icons, move them to another PC, and give brand logos the background you want.</span></summary>
           <div class="release-body">
 <p>Back up your icons, move them to another PC, and give brand logos the background you want.</p>
 <h3>New</h3>
@@ -362,7 +468,7 @@
 <p>Your backups and settings carry over.</p>
           </div>
         </details>
-        <details class="release reveal" style="--i:1">
+        <details class="release reveal" hidden>
           <summary><span class="release-version" translate="no">v0.8.1</span><time class="release-date" datetime="2026-09-26T14:23:57Z">Sep 26, 2026</time><span class="release-summary">Custom icons for apps that aren't pinned now show on the taskbar.</span></summary>
           <div class="release-body">
 <p>Custom icons for apps that aren't pinned now show on the taskbar.</p>
@@ -375,7 +481,7 @@
 <p>Your backups and settings carry over.</p>
           </div>
         </details>
-        <details class="release reveal" style="--i:2">
+        <details class="release reveal" hidden>
           <summary><span class="release-version" translate="no">v0.8.0</span><time class="release-date" datetime="2026-09-25T13:34:27Z">Sep 25, 2026</time><span class="release-summary">Custom icons for apps that aren't pinned (experimental), and a "What's new" screen.</span></summary>
           <div class="release-body">
 <p>Custom icons for apps that aren't pinned (experimental), and a "What's new" screen.</p>
@@ -393,7 +499,7 @@
 <p>Your backups and settings carry over.</p>
           </div>
         </details>
-        <details class="release reveal" style="--i:3">
+        <details class="release reveal" hidden>
           <summary><span class="release-version" translate="no">v0.7.0</span><time class="release-date" datetime="2026-09-25T12:41:37Z">Sep 25, 2026</time><span class="release-summary">A custom title bar.</span></summary>
           <div class="release-body">
 <p>A custom title bar.</p>
@@ -406,7 +512,7 @@
 <p>Your backups and settings carry over.</p>
           </div>
         </details>
-        <details class="release reveal" style="--i:4">
+        <details class="release reveal" hidden>
           <summary><span class="release-version" translate="no">v0.6.0</span><time class="release-date" datetime="2026-09-25T12:00:57Z">Sep 25, 2026</time><span class="release-summary">Iconger now moves: animations everywhere, plus a few fixes.</span></summary>
           <div class="release-body">
 <p>Iconger now moves: animations everywhere, plus a few fixes.</p>
@@ -603,54 +709,53 @@
       </div>
       <button type="button" class="btn btn-ghost btn-sm releases-more" data-releases-more hidden></button>
       <noscript><style>.releases .release[hidden] { display: block !important; }</style></noscript>
-      <a class="text-link" href="https://github.com/rs4t/iconger/releases">All releases on GitHub <svg class="i i-sm" aria-hidden="true"><use href="icons.svg#i-arrow-right-01"/></svg></a>
+      <a class="text-link" href="https://github.com/rs4t/iconger/releases">All releases on GitHub</a>
     </section>
 
     <!-- Answers to common searches -->
-    <section class="section wrap answers" id="guide" aria-labelledby="guide-title">
+    <section class="section container answers" id="guide" aria-labelledby="guide-title">
       <h2 id="guide-title" class="reveal">Quick answers.</h2>
       <article class="answer-row reveal" aria-labelledby="q-change">
         <h3 id="q-change">How to change taskbar icons in Windows 11</h3>
         <div class="answer-body">
           <ol>
-            <li>Download <code translate="no">iconger.exe</code> and open it. There's nothing to install.</li>
-            <li>On <strong>Pinned apps</strong>, click the app you want to change.</li>
+            <li>Download <code translate="no">iconger.exe</code> and open it. There’s nothing to install.</li>
+            <li>On <strong>Pinned apps</strong>, click the app you want to change on the copy of your taskbar.</li>
             <li>Pick an icon: one of about 40,000 from twelve free icon libraries, one the app ships with, or your own <code translate="no">.png</code>, <code translate="no">.jpg</code>, <code translate="no">.ico</code>, <code translate="no">.exe</code> or <code translate="no">.dll</code>. Adjust its colours if you like.</li>
             <li>Click <strong>Apply</strong>. The taskbar shows the new icon right away.</li>
           </ol>
           <p>Microsoft Store apps keep their icon inside the app package, so Iconger makes a shortcut with your icon and walks you through swapping the pin. Iconger works on both Windows 10 and Windows 11.</p>
-          <p>Without Iconger, you can right-click the app on the taskbar, right-click its name, open <strong>Properties</strong> and click <strong>Change Icon</strong>. Windows only lets you pick an <code translate="no">.ico</code> file or an icon inside an <code translate="no">.exe</code> or <code translate="no">.dll</code> (not a <code translate="no">.png</code> or <code translate="no">.jpg</code>), it doesn't work for Store apps, and the taskbar sometimes needs an Explorer restart before it updates.</p>
+          <p>Without Iconger, you can right-click the app on the taskbar, right-click its name, open <strong>Properties</strong> and click <strong>Change Icon</strong>. Windows only lets you pick an <code translate="no">.ico</code> file or an icon inside an <code translate="no">.exe</code> or <code translate="no">.dll</code> (not a <code translate="no">.png</code> or <code translate="no">.jpg</code>), it doesn’t work for Store apps, and the taskbar sometimes needs an Explorer restart before it updates.</p>
         </div>
       </article>
       <article class="answer-row reveal" aria-labelledby="q-restore">
         <h3 id="q-restore">How to restore the original icons</h3>
         <div class="answer-body">
-          <p>Open Iconger and go to <strong>Restore</strong>. Every app you changed is listed there: click <strong>Restore</strong> next to one app, or <strong>Restore all</strong> to undo everything at once. Iconger saves each original icon exactly as it was before its first change, so you always get the real original back.</p>
-          <p>Planning to stop using Iconger? Restore first. Your custom icons are files in Iconger's folder (<code translate="no">%LOCALAPPDATA%\Iconger</code>), so deleting that folder without restoring leaves those shortcuts without their icon.</p>
+          <p>Open Iconger and go to <strong>Restore</strong>. Every app you changed is listed there, with its icon now and the original it goes back to: click <strong>Restore</strong> next to one app, or <strong>Restore all</strong> to undo everything at once. Iconger saves each original icon exactly as it was before its first change, so you always get the real original back.</p>
+          <p>Planning to stop using Iconger? Restore first. Your custom icons are files in Iconger’s folder (<code translate="no">%LOCALAPPDATA%\Iconger</code>), so deleting that folder without restoring leaves those shortcuts without their icon.</p>
         </div>
       </article>
       <article class="answer-row reveal" aria-labelledby="q-safe">
         <h3 id="q-safe">Is Iconger safe?</h3>
         <div class="answer-body">
           <p>Iconger is free and open source under the MIT license. All of its code is public on GitHub, and every release is built and tested there from that code.</p>
-          <p>It only changes the icon of your taskbar shortcuts, the same setting as a shortcut's <strong>Change Icon</strong> button, and never touches the apps' own files. It backs up every original icon first, needs no installer and no admin rights, and has no accounts, ads or tracking. It only goes online to download the icons you look at (from GitHub and the jsDelivr CDN) and to check GitHub for updates, and you can turn both off in Settings. An update is installed only after you say yes, and only if its size and SHA-256 checksum match.</p>
-          <p>One thing to know: Iconger isn't code-signed yet, so Windows SmartScreen may warn you the first time you open it. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+          <p>It only changes the icon of your taskbar shortcuts, the same setting as a shortcut’s <strong>Change Icon</strong> button, and never touches the apps’ own files. It backs up every original icon first, needs no installer and no admin rights, and has no accounts, ads or tracking. It only goes online to download the icons you look at (from GitHub and the jsDelivr CDN) and to check GitHub for updates, and you can turn both off in Settings. An update is installed only after you say yes, and only if its size and SHA-256 checksum match.</p>
+          <p>One thing to know: Iconger isn’t code-signed yet, so Windows SmartScreen may warn you the first time you open it. Click <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
         </div>
       </article>
     </section>
 
     <!-- FAQ -->
-    <section class="section wrap faq" id="faq" aria-labelledby="faq-title">
-      <p class="eyebrow reveal">FAQ</p>
+    <section class="section container faq" id="faq" aria-labelledby="faq-title">
       <h2 id="faq-title" class="reveal">Questions.</h2>
       <div class="faq-list">
         <details class="reveal">
           <summary>Is Iconger free?</summary>
-          <div class="answer"><p>Yes. It's free and open source under the MIT license, with no ads, accounts or paid version.</p></div>
+          <div class="answer"><p>Yes. It’s free and open source under the MIT license, with no ads, accounts or paid version.</p></div>
         </details>
         <details class="reveal">
           <summary>Does it change the app itself?</summary>
-          <div class="answer"><p>No. It changes the icon of the app's taskbar shortcut, the same setting you'd find under the shortcut's Properties. The app's files stay exactly as they were.</p></div>
+          <div class="answer"><p>No. It changes the icon of the app’s taskbar shortcut, the same setting you’d find under the shortcut’s Properties. The app’s files stay exactly as they were.</p></div>
         </details>
         <details class="reveal">
           <summary>How do I put an original icon back?</summary>
@@ -658,19 +763,19 @@
         </details>
         <details class="reveal">
           <summary>Does it work with Microsoft Store apps?</summary>
-          <div class="answer"><p>Yes, with one extra step. A Store app's icon is locked inside its package, so Iconger makes a shortcut with your icon that opens the same app, then walks you through swapping the pin. Windows 11 doesn't let programs pin to the taskbar themselves.</p></div>
+          <div class="answer"><p>Yes, with one extra step. A Store app’s icon is locked inside its package, so Iconger makes a shortcut with your icon that opens the same app, then walks you through swapping the pin. Windows 11 doesn’t let programs pin to the taskbar themselves.</p></div>
         </details>
         <details class="reveal">
           <summary>Will my icons survive app updates?</summary>
-          <div class="answer"><p>Usually. Every icon you apply is kept as its own copy, so it still works when an update moves or replaces the app. A few updaters rewrite their taskbar shortcut, which resets the icon. Then pick your icon again, it's still in Iconger.</p></div>
+          <div class="answer"><p>Usually. Every icon you apply is kept as its own copy, so it still works when an update moves or replaces the app. A few updaters rewrite their taskbar shortcut, which resets the icon. Then pick your icon again, it’s still in Iconger.</p></div>
         </details>
         <details class="reveal">
           <summary>Does it run in the background?</summary>
-          <div class="answer"><p>Not by default. Only the experimental option for apps that aren't pinned keeps Iconger running, because it has to re-apply the icon each time those apps open. You'll see it in Task Manager, with no tray icon.</p></div>
+          <div class="answer"><p>Not by default. Only the experimental option for apps that aren’t pinned keeps Iconger running, because it has to re-apply the icon each time those apps open. You’ll see it in Task Manager, with no tray icon.</p></div>
         </details>
         <details class="reveal">
-          <summary>An icon didn't change on the taskbar. What now?</summary>
-          <div class="answer"><p>Windows sometimes holds on to an old icon. In Settings, restart Explorer in one click (open folders come back) and clear the icon cache if needed.</p></div>
+          <summary>An icon didn’t change on the taskbar. What now?</summary>
+          <div class="answer"><p>Windows sometimes holds on to an old icon. Use the Restart Explorer button at the bottom of the sidebar, or in Settings (open folders come back), and clear the icon cache if needed.</p></div>
         </details>
         <details class="reveal">
           <summary>How do I uninstall it?</summary>
@@ -680,10 +785,10 @@
     </section>
 
     <!-- Closing CTA -->
-    <section class="closing wrap" aria-labelledby="closing-title">
-      <img class="closing-logo reveal" loading="lazy" src="img/iconger-256.png" width="72" height="72" alt="Iconger app icon">
-      <h2 id="closing-title" class="reveal">Give your taskbar a new look.</h2>
-      <a class="btn btn-primary btn-lg reveal" href="https://github.com/rs4t/iconger/releases/latest/download/iconger.exe" data-download>
+    <section class="closing container" aria-labelledby="closing-title">
+      <img class="closing-logo" loading="lazy" src="img/iconger-256.png" width="72" height="72" alt="Iconger app icon">
+      <h2 id="closing-title">Give your taskbar a new look.</h2>
+      <a class="btn btn-primary btn-lg" href="https://github.com/rs4t/iconger/releases/latest/download/iconger.exe" data-download>
         <svg class="i" aria-hidden="true"><use href="icons.svg#i-windows"/></svg>
         Download for Windows
       </a>
@@ -691,7 +796,7 @@
   </main>
 
   <footer class="footer">
-    <div class="wrap footer-row">
+    <div class="container footer-row">
       <a class="brand" href="#top" aria-label="Iconger, back to top">
         <img src="img/iconger-256.png" width="24" height="24" alt="Iconger logo">
         <span translate="no">Iconger</span>
