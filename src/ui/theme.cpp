@@ -116,12 +116,14 @@ static void MergeIcons(ImFontAtlas* atlas)
     atlas->AddFontFromMemoryTTF(data, (int)SizeofResource(nullptr, res), fontBody, &cfg);
 }
 
+// Pinned app names can be Chinese/Japanese; Segoe UI has no glyphs for them.
+// The 1.92 atlas only rasterizes glyphs that are actually drawn.
+// The file is ~20 MB, so it's read once, shared between faces, and let go with the fonts.
+static std::vector<uint8_t> g_cjk;
+
 static void MergeCjkFallback(ImFontAtlas* atlas)
 {
-    // Pinned app names can be Chinese/Japanese; Segoe UI has no glyphs for them.
-    // The 1.92 atlas only rasterizes glyphs that are actually drawn.
-    // The file is ~20 MB, so read it once and share it between faces.
-    static std::vector<uint8_t> data;
+    std::vector<uint8_t>& data = g_cjk;
     if (data.empty() && !ReadWholeFile(ExpandEnv(L"%SystemRoot%\\Fonts\\msyh.ttc"), data)) return;
     if (data.empty()) return;
     ImFontConfig cfg;
@@ -172,6 +174,12 @@ void LoadFonts()
     fonts.semibold = AddFace(atlas, 1004, { L"seguisb.ttf", L"arialbd.ttf", L"tahomabd.ttf" }, true);
     fonts.bold     = AddFace(atlas, 1005, { L"segoeuib.ttf", L"arialbd.ttf", L"tahomabd.ttf" }, false);
     ImGui::GetIO().FontDefault = fonts.regular;
+}
+
+void UnloadFonts()
+{
+    fonts = {};
+    std::vector<uint8_t>().swap(g_cjk);
 }
 
 void ApplyStyle(float dpiScale)

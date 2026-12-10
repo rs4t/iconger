@@ -87,6 +87,30 @@ void App::CleanupUnusedIcons()
     SHFileOperationW(&op);
 }
 
+void App::ReleaseGraphics()
+{
+    // everything that holds a GPU texture; the pictures behind them (candidate, adjustments,
+    // which app is open) stay, so RestoreGraphics can make them again
+    for (auto& e : m_entries) e.icon.Reset();
+    m_editingPreview.Reset();
+    m_cand.preview.Reset();
+    m_cand.taskbar.Reset();
+    m_grid.textures.clear();
+    m_grid.loaded = 0;
+    m_origIcons.clear();
+    m_library.Reset(); // the index of ~40,000 icons too; it's cached on disk
+}
+
+void App::RestoreGraphics(float dpiScale)
+{
+    ApplyTheme();           // it may have changed meanwhile
+    SetDpiScale(dpiScale);  // makes every texture again, at the current scale
+    if (m_editing >= 0 && m_settings.onlineLibraries && !m_entries[m_editing].sc.startButton) {
+        m_library.EnsureIndex();
+        SearchLibraries();
+    }
+}
+
 bool App::OnKeeperTimer(bool refreshList)
 {
     m_keeper.Tick();

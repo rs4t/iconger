@@ -65,6 +65,8 @@ inline constexpr float fontH1    = 24.0f;
 
 /// Loads Segoe UI (+ Lucide icons, + CJK fallback when available).
 void LoadFonts();
+/// After the ImGui context is gone: forget the fonts and let go of the font data they used.
+void UnloadFonts();
 
 /// Rebuild the ImGui style for a DPI scale (1.0 = 96 dpi).
 void ApplyStyle(float dpiScale);

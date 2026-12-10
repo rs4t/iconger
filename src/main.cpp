@@ -18,6 +18,36 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM,
 static App g_app;
 static bool g_ready = false;
 
+// While the window is hidden (running in the background), Direct3D, the fonts and every
+// texture are let go: the GPU driver alone holds tens of MB. They're made again when the
+// window comes back. ImGui's context stays (it's small, and keeps the app's timings).
+static bool g_gfx = false;          // graphics are up
+static bool g_sleepPending = false; // the window was hidden: shut graphics down after this message
+
+static bool StartGraphics(HWND hwnd)
+{
+    if (g_gfx) return true;
+    if (!GfxInit(hwnd)) return false;
+    theme::LoadFonts();
+    ImGui_ImplDX11_Init(GfxDevice(), GfxContext());
+    g_gfx = true;
+    return true;
+}
+
+static void StopGraphics()
+{
+    if (!g_gfx) return;
+    g_app.ReleaseGraphics();         // textures hold on to the device
+    ImGui_ImplDX11_Shutdown();
+    ImGui::GetIO().Fonts->Clear();   // the font atlas, and the font files it read
+    theme::UnloadFonts();
+    GfxShutdown();
+    g_gfx = false;
+    // hand the freed memory back to Windows now, not whenever it asks
+    HeapCompact(GetProcessHeap(), 0);
+    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
+}
+
 // A second launch asks the running instance to show itself (it may be hidden in the background).
 static const UINT WM_APP_SHOW = WM_APP + 1;
 static const UINT_PTR kKeeperTimer = App::kKeeperTimerId;
@@ -123,10 +153,19 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
         // With custom icons for unpinned apps on, Iconger keeps running without a window
         if (g_ready && g_app.KeepsRunningInBackground() && !g_app.WantsQuit()) {
             ShowWindow(hwnd, SW_HIDE);
+            g_sleepPending = true; // (this may run inside a frame, e.g. a modal loop: not here)
             return 0;
         }
         break;
     case WM_APP_SHOW:
+        if (g_ready && !g_gfx) { // coming back from the background (never posted inside a frame)
+            g_sleepPending = false;
+            if (!StartGraphics(hwnd)) {
+                MessageBoxW(nullptr, L"Could not initialise Direct3D 11.", L"Iconger", MB_ICONERROR);
+                return 0;
+            }
+            g_app.RestoreGraphics(ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd));
+        }
         ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);
         SetForegroundWindow(hwnd);
         if (g_ready) g_app.OnShown();
@@ -203,35 +242,33 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
                  mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - h) / 2, w, h,
                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED); // FRAMECHANGED: apply WM_NCCALCSIZE
 
-    if (!GfxInit(hwnd)) {
-        MessageBoxW(hwnd, L"Could not initialise Direct3D 11.", L"Iconger", MB_ICONERROR);
-        return 1;
-    }
+    bool background = false; // started with Windows: run without showing the window
+    int argc = 0;
+    wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    for (int i = 1; argv && i < argc; ++i) background |= wcscmp(argv[i], L"--background") == 0;
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr; // the old build dropped an imgui.ini in whatever folder it was started from
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-    theme::LoadFonts();
     ImGui_ImplWin32_Init(hwnd);
-    ImGui_ImplDX11_Init(GfxDevice(), GfxContext());
+    // Started with Windows, the window stays hidden: no graphics until it's opened.
+    if (!background && !StartGraphics(hwnd)) {
+        MessageBoxW(hwnd, L"Could not initialise Direct3D 11.", L"Iconger", MB_ICONERROR);
+        return 1;
+    }
 
     g_app.Init(hwnd, ImGui_ImplWin32_GetDpiScaleForHwnd(hwnd));
-    bool background = false; // started with Windows: run without showing the window
-    int argc = 0;
-    if (wchar_t** argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
-        for (int i = 1; i < argc; ++i) background |= wcscmp(argv[i], L"--background") == 0;
-        g_app.ApplyCommandLine(argc, argv);
+    if (argv) {
+        if (!background) g_app.ApplyCommandLine(argc, argv);
         LocalFree(argv);
     }
     g_ready = true;
     if (background && !g_app.KeepsRunningInBackground()) {
         g_app.Shutdown(); // the feature was turned off since: nothing to do at login
-        ImGui_ImplDX11_Shutdown();
         ImGui_ImplWin32_Shutdown();
         ImGui::DestroyContext();
-        GfxShutdown();
         DestroyWindow(hwnd);
         CoUninitialize();
         ExitProcess(0); // the update check may be downloading on a worker (see the end of wWinMain)
@@ -241,6 +278,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
         UpdateWindow(hwnd);
         // not at sign-in (--background), when the profile may not be fully there yet
         g_app.CleanupUnusedIcons();
+    } else {
+        HeapCompact(GetProcessHeap(), 0);
+        SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
     }
 
     // Render only while something happens: a few frames after each input so
@@ -251,10 +291,10 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
     while (running) {
         // Hidden (running in the background) or minimized: nothing to draw, so sleep until a
         // message arrives. Window events for the icon keeper come in as messages too.
-        const bool offscreen = !IsWindowVisible(hwnd) || IsIconic(hwnd);
-        bool busy = framesToRender > 0 || g_app.IsBusy() || ImGui::GetIO().WantTextInput;
+        const bool offscreen = !IsWindowVisible(hwnd) || IsIconic(hwnd) || !g_gfx;
         if (offscreen) MsgWaitForMultipleObjects(0, nullptr, FALSE, INFINITE, QS_ALLINPUT);
-        else if (!busy) MsgWaitForMultipleObjects(0, nullptr, FALSE, 500, QS_ALLINPUT);
+        else if (!(framesToRender > 0 || g_app.IsBusy() || ImGui::GetIO().WantTextInput))
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 500, QS_ALLINPUT);
 
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -269,7 +309,9 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
             framesToRender = 3;
         }
         if (!running) break;
-        if (!IsWindowVisible(hwnd) || IsIconic(hwnd)) continue;
+        if (g_sleepPending && !IsWindowVisible(hwnd)) StopGraphics();
+        g_sleepPending = false;
+        if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || !g_gfx) continue;
 
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -291,7 +333,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int nCmdShow)
     const bool relaunch = g_app.WantsRelaunch() || GfxDeviceLost();
 
     g_app.Shutdown();
-    ImGui_ImplDX11_Shutdown();
+    if (g_gfx) ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
     GfxShutdown();

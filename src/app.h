@@ -54,6 +54,10 @@ public:
     bool WantsQuit() const { return m_quit; }
     /// The window was brought back from the background.
     void OnShown();
+    /// Hidden in the background: drop every texture and the icon library index (graphics
+    /// are shut down after this). RestoreGraphics makes them again, editor state included.
+    void ReleaseGraphics();
+    void RestoreGraphics(float dpiScale);
     /// Every ~2 s (WM_TIMER). True if something on screen changed and needs a redraw.
     /// refreshList = false inside modal loops (file dialogs etc. opened mid-frame), where
     /// the app list must not change under the code that's drawing it.
