@@ -49,7 +49,7 @@ public:
     static constexpr UINT_PTR kKeeperTimerId = 7;
     /// Closing the window only hides it: the icon keeper (and the Start button helper,
     /// which has to be loaded again after Explorer restarts) must keep running.
-    bool KeepsRunningInBackground() const { return m_settings.unpinnedIcons || HasStartButtonImage(); }
+    bool KeepsRunningInBackground() const { return m_settings.unpinnedIcons || HasStartButtonColor(); }
     /// "Quit Iconger completely" was chosen.
     bool WantsQuit() const { return m_quit; }
     /// The window was brought back from the background.
@@ -130,7 +130,7 @@ private:
     void RestoreOriginal(const std::wstring& lnkPath, bool quiet = false);
     void RestoreAll();
     void RestoreRunningApp(const std::wstring& exe);
-    void ApplyStartButton(const Image& img);
+    void ApplyStartButton();
     void RestoreStartButton();
     void UpdateStartWithWindows();
     void SetUnpinnedIcons(bool enable);

@@ -24,7 +24,7 @@ void App::DrawRestorePage()
     float x0 = ImGui::GetCursorPosX();
     float avail = ImGui::GetContentRegionAvail().x;
     const auto& backups = m_backup.Entries();
-    const bool start = HasStartButtonImage(); // EXPERIMENTAL Start button
+    const bool start = HasStartButtonColor(); // EXPERIMENTAL Start button
     const size_t total = backups.size() + m_winRules.All().size() + start;
     {
         anim::Rise rise(0);
@@ -126,7 +126,7 @@ void App::DrawRestorePage()
         auto it = m_origIcons.find(L"start");
         if (it == m_origIcons.end()) it = m_origIcons.emplace(L"start", Texture(StockStartLogo((int)std::lround(S(32))))).first;
         r.orig = &it->second;
-        r.sub = "Start button: applied while Iconger runs";
+        r.sub = "Start button: recoloured while Iconger runs";
         rows.insert(rows.begin(), std::move(r));
     }
     rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const Row& r) { return !ContainsNoCase(r.name, m_restoreSearch); }),
@@ -216,7 +216,7 @@ void App::DrawRestorePage()
     if (!restoreLnk.empty()) RestoreOriginal(restoreLnk);
     if (restoreStart) {
         RestoreStartButton();
-        ui::Toast(ui::ToastKind::Success, "The Start button has its own icon again.");
+        ui::Toast(ui::ToastKind::Success, "The Start button has its own colours again.");
     }
     if (!forgetLnk.empty()) { m_backup.Remove(forgetLnk); m_backup.Save(); }
 }

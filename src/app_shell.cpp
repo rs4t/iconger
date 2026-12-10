@@ -259,7 +259,7 @@ void App::DrawSidebar(float width)
     std::vector<const Texture*> icons;
     for (const Entry& e : m_entries)
         if (IsCustomized(e) && icons.size() < 5 && e.icon) icons.push_back(&e.icon);
-    const int experimental = (int)m_winRules.All().size() + HasStartButtonImage();
+    const int experimental = (int)m_winRules.All().size() + HasStartButtonColor();
     const int custom = (int)m_backup.Entries().size() + experimental; // incl. apps not running now
     if (custom > 0) {
         const float cardH = S(experimental ? 84 : 66);

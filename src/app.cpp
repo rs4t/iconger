@@ -44,7 +44,8 @@ void App::Init(HWND hwnd, float dpiScale)
     if (m_settings.unpinnedIcons) m_keeper.Start(&m_winRules);
     // keep the login entry pointing at this exe (it may have been moved)
     if (KeepsRunningInBackground() && m_startsWithWindows) SetStartWithWindows(true, ExePath());
-    if (HasStartButtonImage()) m_startHelper = EnsureStartButtonHelper(m_startHelperError);
+    RemoveOldStartButtonPicture(); // 0.13.0 showed a picture; now the icon is recoloured
+    if (HasStartButtonColor()) m_startHelper = EnsureStartButtonHelper(m_startHelperError);
     // re-applies icons apps put back, and refreshes the "Running now" list
     SetTimer(m_hwnd, kKeeperTimerId, 2000, nullptr);
 }
@@ -90,7 +91,7 @@ bool App::OnKeeperTimer(bool refreshList)
 {
     m_keeper.Tick();
     // EXPERIMENTAL: Explorer forgets the Start button helper when it restarts
-    if (HasStartButtonImage()) {
+    if (HasStartButtonColor()) {
         StartHelper before = m_startHelper;
         m_startHelper = EnsureStartButtonHelper(m_startHelperError);
         if (m_startHelper != before && m_editing >= 0 && m_entries[m_editing].sc.startButton) return true;
@@ -216,7 +217,7 @@ void App::SetDpiScale(float scale)
 Texture App::LoadEntryIcon(const PinnedShortcut& sc, float px) const
 {
     int size = std::max(16, (int)std::lround(px));
-    if (sc.startButton) return Texture(LoadStartButtonImage(size));
+    if (sc.startButton) return Texture(StartButtonPreview(size));
     std::wstring path;
     int index = 0;
     ResolveShortcutIcon(sc, path, index);
@@ -236,7 +237,6 @@ void App::Reload()
         Entry e;
         e.sc.startButton = true;
         e.sc.displayName = L"Start";
-        if (HasStartButtonImage()) e.sc.iconPath = StartButtonImagePath();
         e.icon = LoadEntryIcon(e.sc, S(40));
         m_entries.push_back(std::move(e));
     }
@@ -268,7 +268,7 @@ void App::ReloadEntry(Entry& e)
 {
     PinnedShortcut fresh;
     if (e.sc.startButton) {
-        e.sc.iconPath = HasStartButtonImage() ? StartButtonImagePath() : L"";
+        // nothing to read: the colours are in their own file
     } else if (e.sc.running) {
         const std::wstring* ico = m_winRules.Get(e.sc.targetPath);
         e.sc.iconPath = ico ? *ico : L"";
@@ -281,7 +281,7 @@ void App::ReloadEntry(Entry& e)
 
 bool App::IsCustomized(const Entry& e) const
 {
-    if (e.sc.startButton) return HasStartButtonImage();
+    if (e.sc.startButton) return HasStartButtonColor();
     if (e.sc.running) return m_winRules.Get(e.sc.targetPath) != nullptr;
     return !e.sc.packaged && m_backup.Has(e.sc.lnkPath);
 }
@@ -311,11 +311,17 @@ void App::OpenEditor(int index)
     // File Explorer: the libraries call it "file" (or "folder"), and its name changes with the Windows language
     const bool explorer = _wcsicmp(sc.aumid.c_str(), L"Microsoft.Windows.Explorer") == 0 ||
                           _wcsicmp(FileStem(sc.targetPath).c_str(), L"explorer") == 0;
-    // Start: the libraries know it as "windows"
-    strncpy_s(m_libQuery, sc.startButton ? "windows" : explorer ? "file" : WideToUtf8(sc.displayName).c_str(), _TRUNCATE);
+    strncpy_s(m_libQuery, explorer ? "file" : WideToUtf8(sc.displayName).c_str(), _TRUNCATE);
     m_libEditTime = -1;
     m_libBrowse = kBrowsePage;
     m_library.Clear();
+    if (sc.startButton) {
+        // EXPERIMENTAL: only its colours change. Start from the logo with the saved colours.
+        SetCandidatePixels(StockStartLogo(256), "start", "Windows logo");
+        LoadStartButtonColor(m_adjust);
+        RefreshCandidatePreview();
+        return;
+    }
     if (m_settings.onlineLibraries) m_library.EnsureIndex();
     SearchLibraries();
 }
@@ -385,8 +391,15 @@ void App::RedrawBrandTile()
 void App::RefreshCandidatePreview()
 {
     Image large = m_cand.base96, tiny = m_cand.base24;
-    ApplyAdjust(large, m_adjust);
-    ApplyAdjust(tiny, m_adjust);
+    if (m_editing >= 0 && m_entries[m_editing].sc.startButton) {
+        // the same colour matrix the Start button gets, so the preview shows what it will look like
+        const ColorMatrix m = AdjustColorMatrix(m_adjust);
+        ApplyColorMatrix(large, m);
+        ApplyColorMatrix(tiny, m);
+    } else {
+        ApplyAdjust(large, m_adjust);
+        ApplyAdjust(tiny, m_adjust);
+    }
     m_cand.preview = Texture(large);
     m_cand.taskbar = Texture(tiny);
 }
@@ -395,10 +408,6 @@ void App::CustomizeCurrentIcon()
 {
     if (m_editing < 0) return;
     const PinnedShortcut& sc = m_entries[m_editing].sc;
-    if (sc.startButton) {
-        SetCandidatePixels(LoadStartButtonImage(256), "start-current", "Current icon");
-        return;
-    }
     std::wstring path;
     int index = 0;
     ResolveShortcutIcon(sc, path, index);
@@ -417,6 +426,10 @@ void App::CustomizeCurrentIcon()
 
 void App::HandlePickedFile(const std::wstring& path)
 {
+    if (m_editing >= 0 && m_entries[m_editing].sc.startButton) {
+        ui::Toast(ui::ToastKind::Info, "The Start button keeps its own icon: you can change its colours.");
+        return;
+    }
     std::string name = U8(FileStem(path) + LowerExt(path));
     switch (ClassifyIconSource(path)) {
     case IconSourceKind::IconLibrary:
@@ -520,6 +533,7 @@ void App::OnFilesDropped(const std::vector<std::wstring>& files)
 
 void App::BrowseForIcon()
 {
+    if (m_editing >= 0 && m_entries[m_editing].sc.startButton) return; // colours only
     ComPtr<IFileOpenDialog> dlg;
     if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dlg))))
         return;
@@ -547,10 +561,8 @@ void App::ApplyCandidate()
 {
     if (m_editing < 0 || !m_cand) return;
     Entry& e = m_entries[m_editing];
-    if (e.sc.startButton) { // EXPERIMENTAL: a picture, not an .ico; the helper scales it
-        Image img = CandidateImage(128);
-        ApplyAdjust(img, m_adjust);
-        ApplyStartButton(img);
+    if (e.sc.startButton) { // EXPERIMENTAL: only colours, applied by the helper in Explorer
+        ApplyStartButton();
         return;
     }
     // Every icon becomes a multi-size .ico of its own in the Iconger icons folder, so it
@@ -695,7 +707,7 @@ void App::RestoreAll()
     std::vector<std::wstring> programs;
     for (const auto& kv : m_winRules.All()) programs.push_back(kv.first);
     for (const auto& exe : programs) RestoreRunningApp(exe);
-    const bool start = HasStartButtonImage();
+    const bool start = HasStartButtonColor();
     if (start) RestoreStartButton();
     ui::Toast(ui::ToastKind::Success, "Restored " + std::to_string(keys.size() + programs.size() + start) + " icon(s).");
 }
@@ -713,37 +725,46 @@ void App::RestoreRunningApp(const std::wstring& exe)
     }
 }
 
-// EXPERIMENTAL: the Start button shows `img` (via the helper in Explorer).
-void App::ApplyStartButton(const Image& img)
+// EXPERIMENTAL: the Start button gets the colours of the sliders (via the helper in Explorer).
+void App::ApplyStartButton()
 {
     std::string err;
-    if (!SetStartButtonImage(img, err)) {
-        ui::Toast(ui::ToastKind::Error, "Couldn't change the Start icon: " + err + ".");
+    if (m_adjust.IsIdentity()) { // Windows' own colours: nothing to keep running for
+        RestoreStartButton();
+        ui::Toast(ui::ToastKind::Success, "The Start button has its own colours again.");
+        return;
+    }
+    if (!SetStartButtonColor(m_adjust, err)) {
+        ui::Toast(ui::ToastKind::Error, "Couldn't change the Start button: " + err + ".");
         return;
     }
     m_startHelper = EnsureStartButtonHelper(m_startHelperError);
     UpdateStartWithWindows(); // the helper has to be loaded again after each sign-in
     for (auto& e : m_entries)
         if (e.sc.startButton) ReloadEntry(e);
-    m_cand = Candidate();
-    m_adjust = IconAdjust();
-    m_appliedAt = ImGui::GetTime();
+    m_appliedAt = ImGui::GetTime(); // (the sliders stay as they are: they are the colours now)
     m_appliedKey = L"start";
     if (m_startHelper == StartHelper::Busy)
         ui::Toast(ui::ToastKind::Warning, "Saved, but another program is already customizing the taskbar, so the Start "
-                                          "icon can't change while it runs.");
+                                          "button can't change while it runs.");
+    else if (m_startHelper == StartHelper::NeedsRestart)
+        ui::Toast(ui::ToastKind::Warning, "Saved. Restart Explorer once to see it (Iconger was updated).");
     else if (m_startHelper == StartHelper::Failed)
-        ui::Toast(ui::ToastKind::Error, "Saved, but the Start icon couldn't change: " + m_startHelperError + ".");
+        ui::Toast(ui::ToastKind::Error, "Saved, but the Start button couldn't change: " + m_startHelperError + ".");
     else
-        ui::Toast(ui::ToastKind::Success, "New Start icon applied. Iconger keeps it there while it runs in the background.");
+        ui::Toast(ui::ToastKind::Success, "New Start button colours applied. Iconger keeps them while it runs in the background.");
 }
 
 void App::RestoreStartButton()
 {
-    ClearStartButtonImage();
+    ClearStartButtonColor();
     UpdateStartWithWindows();
     for (auto& e : m_entries)
         if (e.sc.startButton) ReloadEntry(e);
+    if (m_editing >= 0 && m_entries[m_editing].sc.startButton) { // the sliders show Windows' colours again
+        m_adjust = IconAdjust();
+        RefreshCandidatePreview();
+    }
     m_appliedAt = ImGui::GetTime();
     m_appliedKey = L"start";
 }

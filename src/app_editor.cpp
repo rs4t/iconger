@@ -36,7 +36,14 @@ void App::DrawEditor()
     TourMark(TourPreview, ImGui::GetItemRectMin(), ImGui::GetItemRectMax());
     ImGui::SameLine(0, S(16));
     ImGui::BeginChild("##right", ImVec2(0, 0), 0, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar);
-    {
+    if (e.sc.startButton) {
+        anim::Rise rise(m_editorAt, 2, 18.0f);
+        ui::BeginCard("##startinfo");
+        ui::Heading("Recolour the Start button",
+                    "Windows keeps drawing its own Start icon, animations included. Iconger only changes its "
+                    "colours: move the sliders on the left, then press Apply.");
+        ui::EndCard();
+    } else {
         anim::Rise rise(m_editorAt, 2, 18.0f);
         DrawSourceCard();
     }
@@ -79,20 +86,27 @@ void App::DrawPreviewCard()
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(8));
         ImGui::PushFont(nullptr, fontSmall);
         ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-        ImGui::TextWrapped("The new icon stays while Iconger runs in the background. It comes back by itself after "
-                           "Explorer restarts.");
+        ImGui::TextWrapped("The colours stay while Iconger runs in the background. They come back by themselves "
+                           "after Explorer restarts.");
         ImGui::PopStyleColor();
         ImGui::PopFont();
-        if (IsCustomized(e) && (m_startHelper == StartHelper::Busy || m_startHelper == StartHelper::Failed)) {
+        const bool problem = m_startHelper == StartHelper::Busy || m_startHelper == StartHelper::Failed ||
+                             m_startHelper == StartHelper::NeedsRestart;
+        if (IsCustomized(e) && problem) {
             ImGui::PushFont(nullptr, fontSmall);
             ImGui::PushStyleColor(ImGuiCol_Text, warning);
             if (m_startHelper == StartHelper::Busy)
-                ImGui::TextWrapped(ICON_ALERT " Another program is already customizing the taskbar, so the Start icon "
+                ImGui::TextWrapped(ICON_ALERT " Another program is already customizing the taskbar, so the Start button "
                                    "can't change while it runs.");
+            else if (m_startHelper == StartHelper::NeedsRestart)
+                ImGui::TextWrapped(ICON_ALERT " Iconger was updated: restart Explorer once to see the new colours.");
             else
-                ImGui::TextWrapped(ICON_ALERT " The Start icon couldn't change: %s.", m_startHelperError.c_str());
+                ImGui::TextWrapped(ICON_ALERT " The Start button couldn't change: %s.", m_startHelperError.c_str());
             ImGui::PopStyleColor();
             ImGui::PopFont();
+            if (m_startHelper == StartHelper::NeedsRestart &&
+                ui::Button("Restart Explorer", ICON_REFRESH, ui::ButtonKind::Secondary, ImVec2(-1, 0)))
+                RequestRestart();
         }
     }
     ImGui::Dummy(ImVec2(0, S(2)));
@@ -147,9 +161,10 @@ void App::DrawPreviewCard()
     }
     ImGui::Dummy(ImVec2(0, S(4)));
 
-    if (ui::Button("Apply icon", ICON_CHECK, ui::ButtonKind::Primary, ImVec2(-1, S(38)), (bool)m_cand))
+    if (ui::Button(e.sc.startButton ? "Apply colours" : "Apply icon", ICON_CHECK, ui::ButtonKind::Primary, ImVec2(-1, S(38)), (bool)m_cand))
         ApplyCandidate();
-    ui::Tooltip(m_cand ? "Save this icon to the shortcut (Ctrl+S)" : "Choose an icon on the right first");
+    ui::Tooltip(e.sc.startButton ? "Recolour the Start button (Ctrl+S)"
+                : m_cand ? "Save this icon to the shortcut (Ctrl+S)" : "Choose an icon on the right first");
 
     bool customized = IsCustomized(e);
     std::wstring curPath;
@@ -157,16 +172,16 @@ void App::DrawPreviewCard()
     ResolveShortcutIcon(e.sc, curPath, curIndex);
     bool usesOwnIcon = curIndex == 0 && _wcsicmp(curPath.c_str(), e.sc.targetPath.c_str()) == 0;
     bool canReset = e.sc.running || e.sc.startButton ? customized : !e.sc.packaged && (customized || (!e.sc.iconPath.empty() && !usesOwnIcon));
-    if (m_cand) {
+    if (m_cand && !e.sc.startButton) {
         if (ui::Button("Discard selection", ICON_X, ui::ButtonKind::Ghost, ImVec2(-1, 0))) {
             m_cand = Candidate();
             m_adjust = IconAdjust();
         }
-    } else if (ui::Button(customized ? "Restore original icon" : "Use the app's own icon", ICON_UNDO,
+    } else if (ui::Button(e.sc.startButton ? "Restore Windows colours" : customized ? "Restore original icon" : "Use the app's own icon", ICON_UNDO,
                           ui::ButtonKind::Secondary, ImVec2(-1, 0), canReset)) {
         if (e.sc.startButton) {
             RestoreStartButton();
-            ui::Toast(ui::ToastKind::Success, "The Start button has its own icon again.");
+            ui::Toast(ui::ToastKind::Success, "The Start button has its own colours again.");
         } else if (e.sc.running) {
             RestoreRunningApp(e.sc.targetPath);
             ui::Toast(ui::ToastKind::Success, "Restored the original icon of " + U8(e.sc.displayName) + ".");
@@ -174,8 +189,8 @@ void App::DrawPreviewCard()
             RestoreOriginal(e.sc.lnkPath);
         }
     }
-    if (!canReset && !m_cand)
-        ui::Tooltip(e.sc.startButton ? "The Start button already shows its own icon."
+    if (!canReset && (!m_cand || e.sc.startButton))
+        ui::Tooltip(e.sc.startButton ? "The Start button already has its own colours."
                     : e.sc.packaged ? "This pin already shows the app's own icon."
                                   : "This shortcut already uses the app's own icon.");
     ui::EndCard();
@@ -195,8 +210,8 @@ void App::DrawPreviewCard()
     if (e.sc.startButton) {
         row("STATUS", "Windows 11 Start button");
         ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-        ImGui::TextWrapped("Experimental: Iconger lays your icon over the Start button while it runs. Windows itself "
-                           "isn't changed; restarting Explorer without Iconger brings the original back.");
+        ImGui::TextWrapped("Experimental: Iconger recolours the icon Windows draws, while it runs. Windows itself "
+                           "isn't changed; restarting Explorer without Iconger brings the original colours back.");
         ImGui::PopStyleColor();
         ui::EndCard();
         return;

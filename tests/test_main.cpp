@@ -10,6 +10,7 @@
 #include "window_icons.h"
 #include "setup_file.h"
 #include "settings.h"
+#include "start_button.h"
 #include <windows.h>
 #include <shlobj.h>
 #include <shellapi.h>
@@ -630,6 +631,35 @@ static void TestUnusedIcons()
     CHECK(UnusedIconFiles(dir + L"\\missing", {}).empty());
 }
 
+// The Start button gets a colour matrix instead of ApplyAdjust: no change must stay no change,
+// and brightness / contrast must look the same as on the other icons.
+static void TestStartColorMatrix()
+{
+    const ColorMatrix id = AdjustColorMatrix(IconAdjust());
+    for (int i = 0; i < 20; ++i) CHECK(id[i] == ((i < 16 && i % 5 == 0) ? 1.0f : 0.0f));
+
+    Image a;
+    a.w = a.h = 4;
+    for (int i = 0; i < 16; ++i) a.rgba.insert(a.rgba.end(), { (uint8_t)(i * 16), (uint8_t)(255 - i * 12), (uint8_t)(i * 7), 255 });
+    Image b = a;
+    IconAdjust adj;
+    adj.brightness = 30;
+    adj.contrast = 80;
+    ApplyAdjust(a, adj);
+    ApplyColorMatrix(b, AdjustColorMatrix(adj));
+    bool same = true;
+    for (size_t i = 0; i < a.rgba.size(); ++i) same &= std::abs(a.rgba[i] - b.rgba[i]) <= 1;
+    CHECK(same);
+
+    adj = IconAdjust();
+    adj.hue = 120; // red goes green, as with the other icons
+    Image red;
+    red.w = red.h = 1;
+    red.rgba = { 255, 0, 0, 255 };
+    ApplyColorMatrix(red, AdjustColorMatrix(adj));
+    CHECK(red.rgba[1] > red.rgba[0] && red.rgba[1] > red.rgba[2]);
+}
+
 int wmain()
 {
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
@@ -647,6 +677,7 @@ int wmain()
     TestLeftoverDetection();
     TestPackagedApps();
     TestAdjust();
+    TestStartColorMatrix();
     TestIconLibraries();
     TestIconLibrariesOnline();
     TestBackup();
