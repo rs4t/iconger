@@ -38,7 +38,7 @@ void App::DrawPinnedPage()
     ImGui::Dummy(ImVec2(0, S(2)));
 
     const bool anyOnBar = std::any_of(m_entries.begin(), m_entries.end(),
-                                      [](const Entry& e) { return e.sc.onTaskbar || e.sc.running; });
+                                      [](const Entry& e) { return !e.sc.startButton && (e.sc.onTaskbar || e.sc.running); });
     if (!anyOnBar && m_editing < 0) {
         anim::Rise rise(1);
         ui::BeginCard("##empty");
@@ -133,7 +133,9 @@ void App::DrawTaskbarStrip(float width)
     dl->AddRect(p, ImVec2(p.x + width, p.y + h), border, S(12), S(1));
 
     // too many apps to fit: the strip scrolls sideways (mouse wheel), with faded edges
-    const float total = slot * (row.size() + 1);
+    // (on Windows 10 the Start button is a decoration of its own slot)
+    const bool startEntry = !row.empty() && m_entries[row[0]].sc.startButton;
+    const float total = slot * (row.size() + (startEntry ? 0 : 1));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::BeginChild("##taskbar", ImVec2(width, h), 0,
                       ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
@@ -147,8 +149,11 @@ void App::DrawTaskbarStrip(float width)
     ImGui::SetCursorPos(ImVec2(x, 0));
     ImVec2 o = ImGui::GetCursorScreenPos();
 
-    // Start button: decoration, so it reads as the taskbar
-    {
+    // Start button: a decoration on Windows 10, so it reads as the taskbar (on Windows 11
+    // it's an entry of its own, first in the row)
+    if (startEntry) {
+        ImGui::Dummy(ImVec2(0, h)); // the tiles below continue from here (SameLine)
+    } else {
         ImGui::Dummy(ImVec2(slot, h));
         float q = S(9), g = S(2);
         ImVec2 c(o.x + slot * 0.5f, o.y + h * 0.5f - S(2));
@@ -182,14 +187,15 @@ void App::DrawTaskbarStrip(float width)
 
         // icon: the new one while editing; hops when picked, pops when applied, sinks when pressed
         const Texture& t = self && m_cand.taskbar ? m_cand.taskbar : e.icon;
-        ImVec2 ip(s.x + (slot - icon) * 0.5f, s.y + (h - icon) * 0.5f - S(3));
+        const float drawn = e.sc.startButton ? icon * 0.86f : icon; // the Start logo sits a little smaller
+        ImVec2 ip(s.x + (slot - drawn) * 0.5f, s.y + (h - drawn) * 0.5f - S(3));
         if (self) ip.y -= S(5) * Bump(m_candAt, 0.32f);
         {
             anim::Block ib = anim::Begin();
-            if (t) dl->AddImage(t.Id(), ip, ImVec2(ip.x + icon, ip.y + icon));
-            else dl->AddRectFilled(ip, ImVec2(ip.x + icon, ip.y + icon), accentBg, S(6));
+            if (t) dl->AddImage(t.Id(), ip, ImVec2(ip.x + drawn, ip.y + drawn));
+            else dl->AddRectFilled(ip, ImVec2(ip.x + drawn, ip.y + drawn), accentBg, S(6));
             anim::End(ib, 1.0f, ImVec2(0, 0), 1.0f - 0.08f * press + 0.25f * done,
-                      ImVec2(ip.x + icon * 0.5f, ip.y + icon * 0.5f));
+                      ImVec2(ip.x + drawn * 0.5f, ip.y + drawn * 0.5f));
         }
         // purple dot: running, not pinned (experimental)
         if (e.sc.running) {
@@ -214,6 +220,7 @@ void App::DrawTaskbarStrip(float width)
             ImGui::PushFont(nullptr, fontSmall);
             if (IsCustomized(e)) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(success), ICON_CHECK " Custom icon");
             if (e.sc.running) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Not pinned (experimental)");
+            if (e.sc.startButton) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Start button (experimental)");
             ImGui::PopFont();
             ImGui::EndTooltip();
             ImGui::PopStyleVar();

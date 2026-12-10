@@ -6,6 +6,7 @@
 #include "job_pool.h"
 #include "library_search.h"
 #include "settings.h"
+#include "start_button.h"
 #include "shell_link.h"
 #include "updater.h"
 #include "window_icons.h"
@@ -46,8 +47,9 @@ public:
 
     // ---- running in the background (EXPERIMENTAL unpinned-app icons) ----
     static constexpr UINT_PTR kKeeperTimerId = 7;
-    /// Closing the window only hides it: the icon keeper must keep running.
-    bool KeepsRunningInBackground() const { return m_settings.unpinnedIcons; }
+    /// Closing the window only hides it: the icon keeper (and the Start button helper,
+    /// which has to be loaded again after Explorer restarts) must keep running.
+    bool KeepsRunningInBackground() const { return m_settings.unpinnedIcons || HasStartButtonImage(); }
     /// "Quit Iconger completely" was chosen.
     bool WantsQuit() const { return m_quit; }
     /// The window was brought back from the background.
@@ -128,6 +130,9 @@ private:
     void RestoreOriginal(const std::wstring& lnkPath, bool quiet = false);
     void RestoreAll();
     void RestoreRunningApp(const std::wstring& exe);
+    void ApplyStartButton(const Image& img);
+    void RestoreStartButton();
+    void UpdateStartWithWindows();
     void SetUnpinnedIcons(bool enable);
     bool RefreshRunningApps(); // true if the list changed
     void AddRunningApps();
@@ -221,6 +226,8 @@ private:
     WindowIconKeeper m_keeper;
     bool m_quit = false;
     bool m_startsWithWindows = false;
+    StartHelper m_startHelper = StartHelper::Ready; // EXPERIMENTAL Start button: last helper status
+    std::string m_startHelperError;
 
     // "What's new" after an update: this version's notes, built into the exe
     std::string m_notes;

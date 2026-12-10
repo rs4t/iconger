@@ -4,7 +4,7 @@ cmake_minimum_required(VERSION 3.20)
 #   MINOR  updates: new features, changes, semi-big stuff
 #   PATCH  small updates and fixes
 # Release tags are "v" + this, e.g. v0.2.1. The app shows a BETA badge while MAJOR is 0.
-project(iconger VERSION 0.12.0 LANGUAGES CXX RC)
+project(iconger VERSION 0.13.0 LANGUAGES CXX RC)
 set(ICONGER_VERSION_LABEL "${PROJECT_VERSION}")
 
 set(CMAKE_CXX_STANDARD 17)
@@ -92,7 +92,19 @@ if(NOT EXISTS ${ICONGER_NOTES_FILE})
     set(ICONGER_NOTES_FILE ${CMAKE_BINARY_DIR}/no-release-notes.md)
     file(WRITE ${ICONGER_NOTES_FILE} "\n") # (some resource compilers reject an empty file)
 endif()
+
+# EXPERIMENTAL: the Start button helper, loaded into Explorer (src/start_button_tap.cpp).
+# It's built first and embedded into the exe, so it lands at one path for every config.
+set(ICONGER_START_DLL ${CMAKE_BINARY_DIR}/tap/iconger_start.dll)
+add_library(iconger_start SHARED src/start_button_tap.cpp src/start_button_tap.def)
+target_compile_definitions(iconger_start PRIVATE UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
+target_link_libraries(iconger_start PRIVATE windowsapp comctl32 shlwapi shcore ole32)
+foreach(cfg "" _DEBUG _RELEASE _RELWITHDEBINFO _MINSIZEREL)
+    set_target_properties(iconger_start PROPERTIES RUNTIME_OUTPUT_DIRECTORY${cfg} ${CMAKE_BINARY_DIR}/tap)
+endforeach()
+
 configure_file(src/iconger.rc.in ${CMAKE_BINARY_DIR}/iconger.rc @ONLY)
+set_source_files_properties(${CMAKE_BINARY_DIR}/iconger.rc PROPERTIES OBJECT_DEPENDS ${ICONGER_START_DLL})
 # rebuild the resources when the notes change
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ICONGER_NOTES_FILE})
 
@@ -111,6 +123,7 @@ add_library(iconger_core STATIC
     src/updater.cpp
     src/window_icons.cpp
     src/setup_file.cpp
+    src/start_button.cpp
     src/stb_impl.cpp
 )
 target_include_directories(iconger_core PUBLIC src ${stb_SOURCE_DIR})
@@ -151,6 +164,7 @@ target_include_directories(iconger PRIVATE ${imgui_SOURCE_DIR} ${imgui_SOURCE_DI
 target_compile_definitions(iconger PRIVATE IMGUI_DISABLE_OBSOLETE_FUNCTIONS
     ICONGER_VERSION="${ICONGER_VERSION_LABEL}")
 target_link_libraries(iconger PRIVATE iconger_core d3d11 dxgi dwmapi comdlg32 imm32)
+add_dependencies(iconger iconger_start)
 
 # -------------------------------------------------------------------
 # Tests (plain asserts, no framework): ctest -C Release
@@ -161,9 +175,11 @@ target_link_libraries(iconger_tests PRIVATE iconger_core)
 add_test(NAME iconger_tests COMMAND iconger_tests)
 
 if(MSVC)
-    foreach(t iconger_core iconger iconger_tests)
+    foreach(t iconger_core iconger iconger_tests iconger_start)
         target_compile_options(${t} PRIVATE /W4 /utf-8 /permissive-)
     endforeach()
     # third-party sources are not ours to lint
     set_source_files_properties(src/stb_impl.cpp PROPERTIES COMPILE_OPTIONS "/W0")
+    # C5205 comes from the SDK's own C++/WinRT headers (fixed in newer C++/WinRT)
+    target_compile_options(iconger_start PRIVATE /wd5205)
 endif()

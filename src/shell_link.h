@@ -15,6 +15,8 @@ struct PinnedShortcut {
     bool         running = false;  // EXPERIMENTAL: running app that isn't pinned (lnkPath empty,
                                    // targetPath = the program, iconPath = its custom icon if any)
     size_t       taskbarPos = SIZE_MAX; // where the pin sits on the taskbar (sort key), SIZE_MAX = unknown
+    bool         startButton = false; // EXPERIMENTAL: the Windows 11 Start button (no shortcut,
+                                      // iconPath = its custom picture if any, see start_button.h)
 };
 
 /// %APPDATA%\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar

@@ -24,7 +24,8 @@ void App::DrawRestorePage()
     float x0 = ImGui::GetCursorPosX();
     float avail = ImGui::GetContentRegionAvail().x;
     const auto& backups = m_backup.Entries();
-    const size_t total = backups.size() + m_winRules.All().size();
+    const bool start = HasStartButtonImage(); // EXPERIMENTAL Start button
+    const size_t total = backups.size() + m_winRules.All().size() + start;
     {
         anim::Rise rise(0);
         ImGui::BeginGroup();
@@ -75,6 +76,7 @@ void App::DrawRestorePage()
         const Texture* orig = nullptr;
         bool experimental = false;
         bool forget = false;   // no longer pinned: nothing to restore, only forget the backup
+        bool start = false;    // the Start button
         std::wstring lnk, exe; // what the button acts on
     };
     std::vector<Row> rows;
@@ -115,10 +117,23 @@ void App::DrawRestorePage()
                                          : "Not pinned: paused (the experimental feature is off)";
         rows.push_back(std::move(r));
     }
+    if (start) {
+        Row r;
+        r.start = r.experimental = true;
+        r.name = "Start";
+        for (const auto& e : m_entries)
+            if (e.sc.startButton) r.now = &e.icon;
+        auto it = m_origIcons.find(L"start");
+        if (it == m_origIcons.end()) it = m_origIcons.emplace(L"start", Texture(StockStartLogo((int)std::lround(S(32))))).first;
+        r.orig = &it->second;
+        r.sub = "Start button: applied while Iconger runs";
+        rows.insert(rows.begin(), std::move(r));
+    }
     rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const Row& r) { return !ContainsNoCase(r.name, m_restoreSearch); }),
                rows.end());
 
     std::wstring restoreLnk, forgetLnk, restoreExe;
+    bool restoreStart = false;
     ImGui::BeginChild("##list", ImVec2(0, 0), 0, ImGuiWindowFlags_NoBackground);
     if (rows.empty()) {
         ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
@@ -180,7 +195,8 @@ void App::DrawRestorePage()
                 if (ui::Button("Forget", ICON_X, ui::ButtonKind::Ghost, ImVec2(btnW, 0))) forgetLnk = r.lnk;
                 ui::Tooltip("This shortcut isn't pinned any more. Forget its saved original icon.");
             } else if (ui::Button("Restore", ICON_UNDO, ui::ButtonKind::Secondary, ImVec2(btnW, 0))) {
-                if (r.exe.empty()) restoreLnk = r.lnk;
+                if (r.start) restoreStart = true;
+                else if (r.exe.empty()) restoreLnk = r.lnk;
                 else restoreExe = r.exe;
             }
             ImGui::PopID();
@@ -198,5 +214,9 @@ void App::DrawRestorePage()
         ui::Toast(ui::ToastKind::Success, "Restored the original icon of " + name + ".");
     }
     if (!restoreLnk.empty()) RestoreOriginal(restoreLnk);
+    if (restoreStart) {
+        RestoreStartButton();
+        ui::Toast(ui::ToastKind::Success, "The Start button has its own icon again.");
+    }
     if (!forgetLnk.empty()) { m_backup.Remove(forgetLnk); m_backup.Save(); }
 }

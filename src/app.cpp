@@ -41,11 +41,10 @@ void App::Init(HWND hwnd, float dpiScale)
 
     // EXPERIMENTAL: icons for running apps that aren't pinned
     m_startsWithWindows = StartsWithWindows();
-    if (m_settings.unpinnedIcons) {
-        m_keeper.Start(&m_winRules);
-        // keep the login entry pointing at this exe (it may have been moved)
-        if (m_startsWithWindows) SetStartWithWindows(true, ExePath());
-    }
+    if (m_settings.unpinnedIcons) m_keeper.Start(&m_winRules);
+    // keep the login entry pointing at this exe (it may have been moved)
+    if (KeepsRunningInBackground() && m_startsWithWindows) SetStartWithWindows(true, ExePath());
+    if (HasStartButtonImage()) m_startHelper = EnsureStartButtonHelper(m_startHelperError);
     // re-applies icons apps put back, and refreshes the "Running now" list
     SetTimer(m_hwnd, kKeeperTimerId, 2000, nullptr);
 }
@@ -90,6 +89,12 @@ void App::CleanupUnusedIcons()
 bool App::OnKeeperTimer(bool refreshList)
 {
     m_keeper.Tick();
+    // EXPERIMENTAL: Explorer forgets the Start button helper when it restarts
+    if (HasStartButtonImage()) {
+        StartHelper before = m_startHelper;
+        m_startHelper = EnsureStartButtonHelper(m_startHelperError);
+        if (m_startHelper != before && m_editing >= 0 && m_entries[m_editing].sc.startButton) return true;
+    }
     // the "Running now" list follows apps opening and closing, but only while it's on screen
     // (OnShown reloads everything when the window comes back)
     if (!refreshList || !IsWindowVisible(m_hwnd) || IsIconic(m_hwnd) || !m_settings.welcomed || m_showWhatsNew ||
@@ -119,8 +124,7 @@ void App::SetUnpinnedIcons(bool enable)
         m_startsWithWindows = SetStartWithWindows(true, ExePath());
     } else {
         m_keeper.Stop(); // every changed window gets its own icon back
-        SetStartWithWindows(false, ExePath());
-        m_startsWithWindows = false;
+        UpdateStartWithWindows();
     }
     for (auto& e : m_entries)
         if (e.sc.running) ReloadEntry(e);
@@ -212,6 +216,7 @@ void App::SetDpiScale(float scale)
 Texture App::LoadEntryIcon(const PinnedShortcut& sc, float px) const
 {
     int size = std::max(16, (int)std::lround(px));
+    if (sc.startButton) return Texture(LoadStartButtonImage(size));
     std::wstring path;
     int index = 0;
     ResolveShortcutIcon(sc, path, index);
@@ -227,6 +232,14 @@ void App::Reload()
 {
     std::wstring keepLnk = m_editing >= 0 ? EntryKey(m_entries[m_editing].sc) : L"";
     m_entries.clear();
+    if (StartButtonSupported()) { // EXPERIMENTAL: the Start button, first on the taskbar
+        Entry e;
+        e.sc.startButton = true;
+        e.sc.displayName = L"Start";
+        if (HasStartButtonImage()) e.sc.iconPath = StartButtonImagePath();
+        e.icon = LoadEntryIcon(e.sc, S(40));
+        m_entries.push_back(std::move(e));
+    }
     bool backupChanged = false;
     for (auto& sc : EnumeratePinnedShortcuts()) {
         // A pin made from one of our packaged-app shortcuts started out as the app's own
@@ -254,7 +267,9 @@ void App::Reload()
 void App::ReloadEntry(Entry& e)
 {
     PinnedShortcut fresh;
-    if (e.sc.running) {
+    if (e.sc.startButton) {
+        e.sc.iconPath = HasStartButtonImage() ? StartButtonImagePath() : L"";
+    } else if (e.sc.running) {
         const std::wstring* ico = m_winRules.Get(e.sc.targetPath);
         e.sc.iconPath = ico ? *ico : L"";
     } else if (!e.sc.packaged && ReadShortcut(e.sc.lnkPath, fresh)) {
@@ -266,6 +281,7 @@ void App::ReloadEntry(Entry& e)
 
 bool App::IsCustomized(const Entry& e) const
 {
+    if (e.sc.startButton) return HasStartButtonImage();
     if (e.sc.running) return m_winRules.Get(e.sc.targetPath) != nullptr;
     return !e.sc.packaged && m_backup.Has(e.sc.lnkPath);
 }
@@ -295,7 +311,8 @@ void App::OpenEditor(int index)
     // File Explorer: the libraries call it "file" (or "folder"), and its name changes with the Windows language
     const bool explorer = _wcsicmp(sc.aumid.c_str(), L"Microsoft.Windows.Explorer") == 0 ||
                           _wcsicmp(FileStem(sc.targetPath).c_str(), L"explorer") == 0;
-    strncpy_s(m_libQuery, explorer ? "file" : WideToUtf8(sc.displayName).c_str(), _TRUNCATE);
+    // Start: the libraries know it as "windows"
+    strncpy_s(m_libQuery, sc.startButton ? "windows" : explorer ? "file" : WideToUtf8(sc.displayName).c_str(), _TRUNCATE);
     m_libEditTime = -1;
     m_libBrowse = kBrowsePage;
     m_library.Clear();
@@ -378,6 +395,10 @@ void App::CustomizeCurrentIcon()
 {
     if (m_editing < 0) return;
     const PinnedShortcut& sc = m_entries[m_editing].sc;
+    if (sc.startButton) {
+        SetCandidatePixels(LoadStartButtonImage(256), "start-current", "Current icon");
+        return;
+    }
     std::wstring path;
     int index = 0;
     ResolveShortcutIcon(sc, path, index);
@@ -526,6 +547,12 @@ void App::ApplyCandidate()
 {
     if (m_editing < 0 || !m_cand) return;
     Entry& e = m_entries[m_editing];
+    if (e.sc.startButton) { // EXPERIMENTAL: a picture, not an .ico; the helper scales it
+        Image img = CandidateImage(128);
+        ApplyAdjust(img, m_adjust);
+        ApplyStartButton(img);
+        return;
+    }
     // Every icon becomes a multi-size .ico of its own in the Iconger icons folder, so it
     // keeps working when the source is deleted or an update moves or renumbers the
     // icons of an .exe/.dll. Files that are already there (imports) are used as they are.
@@ -668,7 +695,9 @@ void App::RestoreAll()
     std::vector<std::wstring> programs;
     for (const auto& kv : m_winRules.All()) programs.push_back(kv.first);
     for (const auto& exe : programs) RestoreRunningApp(exe);
-    ui::Toast(ui::ToastKind::Success, "Restored " + std::to_string(keys.size() + programs.size()) + " icon(s).");
+    const bool start = HasStartButtonImage();
+    if (start) RestoreStartButton();
+    ui::Toast(ui::ToastKind::Success, "Restored " + std::to_string(keys.size() + programs.size() + start) + " icon(s).");
 }
 
 void App::RestoreRunningApp(const std::wstring& exe)
@@ -682,6 +711,48 @@ void App::RestoreRunningApp(const std::wstring& exe)
         m_appliedAt = ImGui::GetTime();
         m_appliedKey = EntryKey(e.sc);
     }
+}
+
+// EXPERIMENTAL: the Start button shows `img` (via the helper in Explorer).
+void App::ApplyStartButton(const Image& img)
+{
+    std::string err;
+    if (!SetStartButtonImage(img, err)) {
+        ui::Toast(ui::ToastKind::Error, "Couldn't change the Start icon: " + err + ".");
+        return;
+    }
+    m_startHelper = EnsureStartButtonHelper(m_startHelperError);
+    UpdateStartWithWindows(); // the helper has to be loaded again after each sign-in
+    for (auto& e : m_entries)
+        if (e.sc.startButton) ReloadEntry(e);
+    m_cand = Candidate();
+    m_adjust = IconAdjust();
+    m_appliedAt = ImGui::GetTime();
+    m_appliedKey = L"start";
+    if (m_startHelper == StartHelper::Busy)
+        ui::Toast(ui::ToastKind::Warning, "Saved, but another program is already customizing the taskbar, so the Start "
+                                          "icon can't change while it runs.");
+    else if (m_startHelper == StartHelper::Failed)
+        ui::Toast(ui::ToastKind::Error, "Saved, but the Start icon couldn't change: " + m_startHelperError + ".");
+    else
+        ui::Toast(ui::ToastKind::Success, "New Start icon applied. Iconger keeps it there while it runs in the background.");
+}
+
+void App::RestoreStartButton()
+{
+    ClearStartButtonImage();
+    UpdateStartWithWindows();
+    for (auto& e : m_entries)
+        if (e.sc.startButton) ReloadEntry(e);
+    m_appliedAt = ImGui::GetTime();
+    m_appliedKey = L"start";
+}
+
+// Starting with Windows is needed while anything runs in the background.
+void App::UpdateStartWithWindows()
+{
+    const bool want = KeepsRunningInBackground();
+    if (want != m_startsWithWindows) m_startsWithWindows = SetStartWithWindows(want, ExePath()) && want;
 }
 
 void App::RecycleLeftovers()

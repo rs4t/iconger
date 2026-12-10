@@ -41,7 +41,7 @@ void App::SetTourStep(int step)
     // the editor steps need an app to open; without any pins, skip them
     int pin = -1;
     for (int i = 0; i < (int)m_entries.size() && pin < 0; ++i)
-        if (m_entries[i].sc.onTaskbar && !m_entries[i].sc.running) pin = i;
+        if (m_entries[i].sc.onTaskbar && !m_entries[i].sc.running && !m_entries[i].sc.startButton) pin = i;
     if (step >= 0 && IsEditorStep(step) && pin < 0 && m_editing < 0)
         step = step > m_tourStep ? 3 : 0;
 

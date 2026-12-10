@@ -3,6 +3,7 @@
 #include "app.h"
 #include "app_paths.h"
 #include "icon_utils.h"
+#include "start_button.h"
 #include "ui/anim.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -155,7 +156,7 @@ inline std::wstring IcongerAppShortcut(const PinnedShortcut& sc)
 // Stable identity of a pin across reloads.
 inline std::wstring EntryKey(const PinnedShortcut& sc)
 {
-    return sc.packaged ? sc.aumid : sc.running ? L"run:" + WindowIconRules::Key(sc.targetPath) : sc.lnkPath;
+    return sc.startButton ? L"start" : sc.packaged ? sc.aumid : sc.running ? L"run:" + WindowIconRules::Key(sc.targetPath) : sc.lnkPath;
 }
 
 // Right edge of the content region in window coordinates (GetContentRegionMax is gone in 1.92).

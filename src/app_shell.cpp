@@ -259,7 +259,7 @@ void App::DrawSidebar(float width)
     std::vector<const Texture*> icons;
     for (const Entry& e : m_entries)
         if (IsCustomized(e) && icons.size() < 5 && e.icon) icons.push_back(&e.icon);
-    const int experimental = (int)m_winRules.All().size();
+    const int experimental = (int)m_winRules.All().size() + HasStartButtonImage();
     const int custom = (int)m_backup.Entries().size() + experimental; // incl. apps not running now
     if (custom > 0) {
         const float cardH = S(experimental ? 84 : 66);
@@ -289,7 +289,7 @@ void App::DrawSidebar(float width)
             ImGui::PushFont(nullptr, fontSmall);
             const float ly = p.y + S(59), fh = ImGui::GetFontSize();
             dl->AddCircleFilled(ImVec2(p.x + S(15), ly + fh * 0.5f + S(1)), S(3), violet);
-            std::string exp = std::to_string(experimental) + " not pinned";
+            std::string exp = std::to_string(experimental) + " experimental";
             dl->AddText(ImVec2(p.x + S(24), ly), textSecondary, exp.c_str());
             ImGui::PopFont();
         }

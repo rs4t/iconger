@@ -76,7 +76,7 @@ void App::ExportSetup()
 {
     std::vector<SetupItem> items;
     for (const Entry& e : m_entries) {
-        if (e.sc.running || !e.sc.onTaskbar || !IsCustomized(e)) continue;
+        if (e.sc.running || e.sc.startButton || !e.sc.onTaskbar || !IsCustomized(e)) continue;
         std::wstring path;
         int index = 0;
         ResolveShortcutIcon(e.sc, path, index);
@@ -160,7 +160,7 @@ void App::ImportSetup()
         Entry* match = nullptr;
         auto find = [&](auto pred) {
             for (Entry& e : m_entries)
-                if (!match && !e.sc.running && e.sc.onTaskbar && pred(e)) match = &e;
+                if (!match && !e.sc.running && !e.sc.startButton && e.sc.onTaskbar && pred(e)) match = &e;
         };
         find([&](const Entry& e) { return SameText(FileNameOf(e.sc.lnkPath), it.shortcut); });
         find([&](const Entry& e) { return SameText(FileNameOf(e.sc.targetPath), it.program); });

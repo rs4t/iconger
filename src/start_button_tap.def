@@ -1,0 +1,4 @@
+LIBRARY iconger_start
+EXPORTS
+    DllGetClassObject PRIVATE
+    DllCanUnloadNow PRIVATE

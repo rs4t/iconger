@@ -68,6 +68,32 @@ void App::DrawPreviewCard()
                            U8(e.sc.displayName).c_str());
         ImGui::PopStyleColor();
         ImGui::PopFont();
+    } else if (e.sc.startButton) {
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(6));
+        ImGui::PushFont(fonts.semibold, fontSmall);
+        ImVec2 dp = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(dp.x + S(4), dp.y + ImGui::GetFontSize() * 0.5f + S(1)), S(4), violet);
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + S(14));
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Start button · experimental");
+        ImGui::PopFont();
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(8));
+        ImGui::PushFont(nullptr, fontSmall);
+        ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
+        ImGui::TextWrapped("The new icon stays while Iconger runs in the background. It comes back by itself after "
+                           "Explorer restarts.");
+        ImGui::PopStyleColor();
+        ImGui::PopFont();
+        if (IsCustomized(e) && (m_startHelper == StartHelper::Busy || m_startHelper == StartHelper::Failed)) {
+            ImGui::PushFont(nullptr, fontSmall);
+            ImGui::PushStyleColor(ImGuiCol_Text, warning);
+            if (m_startHelper == StartHelper::Busy)
+                ImGui::TextWrapped(ICON_ALERT " Another program is already customizing the taskbar, so the Start icon "
+                                   "can't change while it runs.");
+            else
+                ImGui::TextWrapped(ICON_ALERT " The Start icon couldn't change: %s.", m_startHelperError.c_str());
+            ImGui::PopStyleColor();
+            ImGui::PopFont();
+        }
     }
     ImGui::Dummy(ImVec2(0, S(2)));
 
@@ -130,7 +156,7 @@ void App::DrawPreviewCard()
     int curIndex = 0;
     ResolveShortcutIcon(e.sc, curPath, curIndex);
     bool usesOwnIcon = curIndex == 0 && _wcsicmp(curPath.c_str(), e.sc.targetPath.c_str()) == 0;
-    bool canReset = e.sc.running ? customized : !e.sc.packaged && (customized || (!e.sc.iconPath.empty() && !usesOwnIcon));
+    bool canReset = e.sc.running || e.sc.startButton ? customized : !e.sc.packaged && (customized || (!e.sc.iconPath.empty() && !usesOwnIcon));
     if (m_cand) {
         if (ui::Button("Discard selection", ICON_X, ui::ButtonKind::Ghost, ImVec2(-1, 0))) {
             m_cand = Candidate();
@@ -138,7 +164,10 @@ void App::DrawPreviewCard()
         }
     } else if (ui::Button(customized ? "Restore original icon" : "Use the app's own icon", ICON_UNDO,
                           ui::ButtonKind::Secondary, ImVec2(-1, 0), canReset)) {
-        if (e.sc.running) {
+        if (e.sc.startButton) {
+            RestoreStartButton();
+            ui::Toast(ui::ToastKind::Success, "The Start button has its own icon again.");
+        } else if (e.sc.running) {
             RestoreRunningApp(e.sc.targetPath);
             ui::Toast(ui::ToastKind::Success, "Restored the original icon of " + U8(e.sc.displayName) + ".");
         } else {
@@ -146,7 +175,8 @@ void App::DrawPreviewCard()
         }
     }
     if (!canReset && !m_cand)
-        ui::Tooltip(e.sc.packaged ? "This pin already shows the app's own icon."
+        ui::Tooltip(e.sc.startButton ? "The Start button already shows its own icon."
+                    : e.sc.packaged ? "This pin already shows the app's own icon."
                                   : "This shortcut already uses the app's own icon.");
     ui::EndCard();
 
@@ -162,6 +192,15 @@ void App::DrawPreviewCard()
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(8));
         ui::TextEllipsis(value.empty() ? "-" : value.c_str(), w, textDim);
     };
+    if (e.sc.startButton) {
+        row("STATUS", "Windows 11 Start button");
+        ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
+        ImGui::TextWrapped("Experimental: Iconger lays your icon over the Start button while it runs. Windows itself "
+                           "isn't changed; restarting Explorer without Iconger brings the original back.");
+        ImGui::PopStyleColor();
+        ui::EndCard();
+        return;
+    }
     if (e.sc.packaged) row("APP ID", U8(e.sc.aumid));
     else if (e.sc.running) row("STATUS", "Running, not pinned");
     else row("SHORTCUT", U8(FileStem(e.sc.lnkPath)) + ".lnk");

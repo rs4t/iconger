@@ -9,6 +9,9 @@
 1004 RCDATA "@GEIST_SemiBold_TTF@"
 1005 RCDATA "@GEIST_Bold_TTF@"
 
+// EXPERIMENTAL: the Start button helper DLL, written to %LOCALAPPDATA%\Iconger when used
+1006 RCDATA "@ICONGER_START_DLL@"
+
 // This version's release notes, for the "What's new" screen after an update
 1002 RCDATA "@ICONGER_NOTES_FILE@"
 
