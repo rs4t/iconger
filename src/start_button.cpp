@@ -78,7 +78,7 @@ namespace {
 
 std::wstring ColorFile() { return DataDir() + L"\\" STARTBTN_COLOR_NAME; }
 std::wstring AccentFile() { return DataDir() + L"\\" TASKBAR_ACCENT_NAME; }
-std::wstring OldPictureFile() { return DataDir() + L"\start-button.png"; }
+std::wstring OldPictureFile() { return DataDir() + L"\\start-button.png"; }
 
 bool WriteTextFile(const std::wstring& path, const std::string& text)
 {
