@@ -198,6 +198,14 @@ void App::DrawSettingsPage()
             "(closing its window hides it). Some apps may flash their own icon for a moment.",
             toggleW, toggleH, [&] { if (ui::Toggle("##unpinned", &on)) SetUnpinnedIcons(on); });
     }
+    if (StartButtonSupported()) {
+        bool on = HasAccentTint();
+        Row(false, "Tint the taskbar with your accent colour",
+            "Taskbar icons take on Windows' accent colour and follow it when it changes (with your wallpaper, "
+            "if Windows picks the accent colour automatically). Choose the apps and the strength on the Pinned apps "
+            "page. Iconger keeps running in the background.",
+            toggleW, toggleH, [&] { if (ui::Toggle("##accent", &on)) SetAccentTint(on); });
+    }
     if (m_settings.unpinnedIcons) {
         bool startup = m_startsWithWindows;
         Row(false, "Start with Windows", "Starts Iconger in the background when you sign in, so these icons are back after a restart.",

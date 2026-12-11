@@ -42,6 +42,12 @@ void App::DrawEditor()
         ui::Heading("Recolour the Start button",
                     "Windows keeps drawing its own Start icon, animations included. Iconger only changes its "
                     "colours: move the sliders on the left, then press Apply.");
+        if (IsAccentTinted(EntryAppId(e.sc))) {
+            ImGui::PushStyleColor(ImGuiCol_Text, warning);
+            ImGui::TextWrapped(ICON_ALERT " The Start button has the accent tint, so it shows that instead of these "
+                               "colours. Untick it under Accent tint (top of the page) to use them.");
+            ImGui::PopStyleColor();
+        }
         ui::EndCard();
     } else {
         anim::Rise rise(m_editorAt, 2, 18.0f);

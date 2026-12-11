@@ -115,4 +115,5 @@ inline float S(float px) { return px * Scale(); }
 #define ICON_WAND           "\uE357"
 #define ICON_SUN            "\uE178"
 #define ICON_MOON           "\uE11E"
+#define ICON_PALETTE        ""
 #define ICON_SUN_MOON       "\uE2B2"

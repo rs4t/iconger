@@ -21,6 +21,29 @@ bool LoadStartButtonColor(IconAdjust& out);
 bool SetStartButtonColor(const IconAdjust& adj, std::string& error);
 /// Back to Windows' own colours.
 void ClearStartButtonColor();
+/// "Tint the taskbar with the accent colour": taskbar icons (every app, or the chosen ones)
+/// get Windows' accent colour and follow it. Same helper. The Start button counts as an app;
+/// tinted, its own colours above wait. Everything here is kept while it's off.
+bool HasAccentTint();
+/// False if it couldn't be turned on (no accent colour, or the file couldn't be written).
+bool SetAccentTint(bool on);
+/// While it's on: writes the current accent colour for the helper if it changed. True if it did.
+bool UpdateAccentTint();
+/// How strongly icons are pulled towards the accent colour, 0..100 (default 70).
+float AccentTintStrength();
+void SetAccentTintStrength(float percent);
+/// Every app (also ones pinned later), or only the chosen ones.
+bool AccentTintAll();
+void SetAccentTintAll(bool all);
+/// Is this taskbar app (see TaskbarAppId) tinted now? / Choose it (for "only chosen").
+bool IsAccentTinted(const std::wstring& appId);
+void SetAccentTinted(const std::wstring& appId, bool tinted);
+/// The app's taskbar ID, as the helper sees its button: the app ID of the shortcut or Store
+/// app, else the button the helper saw with this name. Empty if there's none (yet).
+std::wstring TaskbarAppId(bool startButton, const std::wstring& aumid, const std::wstring& displayName);
+/// The button among `buttons` (lines "id<TAB>name", as the helper writes them) named after `name`.
+std::wstring MatchTaskbarButton(const std::string& buttons, const std::wstring& name);
+
 /// Iconger 0.13.0 showed a picture instead; put the icon back to normal if one is left.
 void RemoveOldStartButtonPicture();
 
@@ -42,6 +65,10 @@ StartHelper EnsureStartButtonHelper(std::string& error);
 using ColorMatrix = std::array<float, 20>;
 ColorMatrix AdjustColorMatrix(const IconAdjust& adj);
 void ApplyColorMatrix(Image& img, const ColorMatrix& m);
+/// The accent tint: the editor's tint at `strength` percent towards `accent` (0xAABBGGRR).
+ColorMatrix AccentTintMatrix(uint32_t accent, float strength);
+/// The accent tint for this taskbar app, if it's tinted now.
+bool AccentTintFor(const std::wstring& appId, ColorMatrix& m);
 
 /// The Windows 11 Start logo (four blue squares).
 Image StockStartLogo(int size);

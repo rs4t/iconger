@@ -658,6 +658,25 @@ static void TestStartColorMatrix()
     red.rgba = { 255, 0, 0, 255 };
     ApplyColorMatrix(red, AdjustColorMatrix(adj));
     CHECK(red.rgba[1] > red.rgba[0] && red.rgba[1] > red.rgba[2]);
+
+    // the accent tint pulls a grey towards the accent (Windows' blue, 0xAABBGGRR) and keeps its alpha
+    Image grey;
+    grey.w = grey.h = 1;
+    grey.rgba = { 128, 128, 128, 200 };
+    ApplyColorMatrix(grey, AccentTintMatrix(0xFFD77800, 70));
+    CHECK(grey.rgba[2] > grey.rgba[1] && grey.rgba[1] > grey.rgba[0] && grey.rgba[3] == 200);
+
+    // apps are matched to the taskbar buttons the helper saw, by the start of the button's name
+    const std::string buttons = "308046B0AF4A39CB\tFirefox - 1 running window pinned\n"
+                                "md.obsidian\tObsidian (2) pinned\r\n"
+                                "Code.Insiders\tVisual Studio Code - Insiders pinned\n"
+                                "Microsoft.Windows.Explorer\tFile Explorer pinned\n";
+    CHECK(MatchTaskbarButton(buttons, L"Firefox") == L"308046B0AF4A39CB");
+    CHECK(MatchTaskbarButton(buttons, L"obsidian") == L"md.obsidian");
+    CHECK(MatchTaskbarButton(buttons, L"File Explorer") == L"Microsoft.Windows.Explorer");
+    CHECK(MatchTaskbarButton(buttons, L"Visual Studio") == L"Code.Insiders"); // loose: nothing better
+    CHECK(MatchTaskbarButton(buttons, L"Fire").empty());
+    CHECK(MatchTaskbarButton(buttons, L"Zed").empty());
 }
 
 int wmain()

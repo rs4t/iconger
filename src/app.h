@@ -49,7 +49,7 @@ public:
     static constexpr UINT_PTR kKeeperTimerId = 7;
     /// Closing the window only hides it: the icon keeper (and the Start button helper,
     /// which has to be loaded again after Explorer restarts) must keep running.
-    bool KeepsRunningInBackground() const { return m_settings.unpinnedIcons || HasStartButtonColor(); }
+    bool KeepsRunningInBackground() const { return m_settings.unpinnedIcons || HasStartButtonColor() || HasAccentTint(); }
     /// "Quit Iconger completely" was chosen.
     bool WantsQuit() const { return m_quit; }
     /// The window was brought back from the background.
@@ -138,6 +138,10 @@ private:
     void RestoreStartButton();
     void UpdateStartWithWindows();
     void SetUnpinnedIcons(bool enable);
+    void SetAccentTint(bool enable);
+    std::wstring EntryAppId(const PinnedShortcut& sc) const; // EXPERIMENTAL accent tint: its taskbar app ID
+    void RefreshTintPreviews();                              // icons again, after the tint changed
+    void DrawTintPopup();                                    // Pinned page: All / Chosen apps, strength
     bool RefreshRunningApps(); // true if the list changed
     void AddRunningApps();
     void RecycleLeftovers();

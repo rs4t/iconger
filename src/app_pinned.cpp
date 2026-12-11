@@ -26,9 +26,16 @@ void App::DrawPinnedPage()
         ImGui::EndGroup();
 
         float btn = ImGui::GetFontSize() + ImGui::GetStyle().FramePadding.y * 2;
-        ImGui::SameLine(x0 + avail - btn * 2 - ImGui::GetStyle().ItemSpacing.x);
+        const int buttons = HasAccentTint() ? 3 : 2;
+        ImGui::SameLine(x0 + avail - btn * buttons - ImGui::GetStyle().ItemSpacing.x * (buttons - 1));
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() + S(6));
         const float btnY = ImGui::GetCursorPosY();
+        if (buttons == 3) { // EXPERIMENTAL accent tint (on in Settings)
+            if (ui::IconButton("##tint", ICON_PALETTE, "Accent tint: which apps, how strong")) ImGui::OpenPopup("##tintpop");
+            DrawTintPopup();
+            ImGui::SameLine();
+            ImGui::SetCursorPosY(btnY);
+        }
         if (ui::IconButton("##reload", ICON_REFRESH, "Reload the list (F5)")) Reload();
         ImGui::SameLine();
         ImGui::SetCursorPosY(btnY);
@@ -111,6 +118,123 @@ void App::DrawPinnedPage()
     ImGui::PopFont();
     ImVec2 ss = ImGui::CalcTextSize(sub);
     dl->AddText(ImVec2(p.x + (size.x - ss.x) * 0.5f, cy + ts.y + S(6)), textSecondary, sub);
+}
+
+// EXPERIMENTAL accent tint: a popover under its header button (the last item drawn).
+void App::DrawTintPopup()
+{
+    static double openedAt = -100, listAt = -100; // the popover, and the "Chosen apps" list
+    const ImVec2 anchor(ImGui::GetItemRectMax().x, ImGui::GetItemRectMax().y + S(8));
+    ImGui::SetNextWindowPos(anchor, ImGuiCond_Appearing, ImVec2(1, 0));
+    ImGui::SetNextWindowSize(ImVec2(S(340), 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(S(20), S(18)));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, S(12));
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, card);
+    ImGui::PushStyleColor(ImGuiCol_Border, border);
+    const bool open = ImGui::BeginPopup("##tintpop", ImGuiWindowFlags_NoMove);
+    ImGui::PopStyleColor(2);
+    ImGui::PopStyleVar(2);
+    if (!open) return;
+    if (ImGui::IsWindowAppearing()) openedAt = listAt = ImGui::GetTime();
+
+    ui::Heading("Accent tint", "Icons take on Windows' accent colour and follow it when it changes.");
+    ImGui::Dummy(ImVec2(0, S(2)));
+
+    // All / Chosen: the segmented control of the editor, its pill sliding to the choice
+    bool changed = false;
+    const bool all = AccentTintAll();
+    {
+        const char* names[] = { "All apps", "Chosen apps" };
+        const char* tips[] = { "Every app on the taskbar, also ones you pin later", "Only the apps you turn on below" };
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        const float w = ImGui::GetContentRegionAvail().x, h = S(36), tw = (w - S(8)) * 0.5f;
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        dl->AddRectFilled(p, ImVec2(p.x + w, p.y + h), bg, S(10));
+        const float px = p.x + S(4) + tw * anim::Smooth("##tintpill", all ? 0.0f : 1.0f, 16.0f);
+        dl->AddRectFilled(ImVec2(px, p.y + S(4)), ImVec2(px + tw, p.y + h - S(4)), card, S(7));
+        dl->AddRect(ImVec2(px, p.y + S(4)), ImVec2(px + tw, p.y + h - S(4)), border, S(7), S(1));
+        for (int i = 0; i < 2; ++i) {
+            const bool active = (i == 0) == all;
+            ImGui::SetCursorScreenPos(ImVec2(p.x + S(4) + tw * i, p.y + S(4)));
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, S(7));
+            if (ui::Button(names[i], nullptr, active ? ui::ButtonKind::Selected : ui::ButtonKind::Ghost, ImVec2(tw, h - S(8))) && !active) {
+                SetAccentTintAll(i == 0);
+                changed = true;
+                listAt = ImGui::GetTime();
+            }
+            ImGui::PopStyleVar();
+            ui::Tooltip(tips[i]);
+        }
+        ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + h + S(14)));
+    }
+
+    float v = AccentTintStrength();
+    const bool moved = ui::Slider("Strength", &v, 0, 100, 70, "%.0f%%");
+    if (moved) SetAccentTintStrength(v); // the taskbar follows while you drag
+    // Iconger's own icons are made again once you let go, or on a double-click reset
+    changed |= ImGui::IsItemDeactivated() || (moved && !ImGui::IsItemActive());
+
+    if (!AccentTintAll()) {
+        ImGui::Dummy(ImVec2(0, S(6)));
+        SectionLabel("APPS");
+        std::vector<int> rows;
+        for (int i = 0; i < (int)m_entries.size(); ++i) {
+            const auto& sc = m_entries[i].sc;
+            if (sc.startButton || sc.onTaskbar || sc.running) rows.push_back(i);
+        }
+        const float rowH = S(40), icon = S(22), tgW = S(40), tgH = S(22);
+        ImGui::BeginChild("##tintapps", ImVec2(0, std::min(rowH * rows.size(), S(280))), 0, ImGuiWindowFlags_NoBackground);
+        for (int n = 0; n < (int)rows.size(); ++n) {
+            const Entry& e = m_entries[rows[n]];
+            const std::wstring id = EntryAppId(e.sc);
+            bool on = IsAccentTinted(id);
+            anim::Rise rise(listAt, std::min(n, 8), 8.0f); // rows rise in one after another, like the editor's
+            ImGui::PushID(rows[n]);
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 p = ImGui::GetCursorScreenPos();
+            const float w = ImGui::GetContentRegionAvail().x;
+            // hover fill first, so the switch draws over it
+            const bool hov = !id.empty() && ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(p, ImVec2(p.x + w, p.y + rowH));
+            const float fill = anim::Smooth(ImGui::GetID("##hl"), hov ? 1.0f : 0.0f, 18.0f);
+            if (fill > 0.01f) dl->AddRectFilled(p, ImVec2(p.x + w, p.y + rowH), FadeCol(accentBg, fill), S(8));
+            ImGui::BeginDisabled(id.empty());
+            // the whole row toggles; the switch on the right too
+            bool flip = ImGui::InvisibleButton("##row", ImVec2(w - tgW - S(8), rowH));
+            ImGui::SameLine(0, 0);
+            ImGui::SetCursorScreenPos(ImVec2(p.x + w - tgW - S(8), p.y + (rowH - tgH) * 0.5f));
+            bool knob = on;
+            flip |= ui::Toggle("##tint", &knob);
+            ImGui::EndDisabled();
+            if (id.empty()) ui::Tooltip("Iconger can't find this app on the taskbar yet. Try again in a moment.");
+            if (flip) {
+                SetAccentTinted(id, !on);
+                changed = true;
+            }
+            const float alpha = id.empty() ? 0.4f : 1.0f;
+            const ImVec2 ip(p.x + S(8), p.y + (rowH - icon) * 0.5f);
+            if (e.icon) dl->AddImage(e.icon.Id(), ip, ImVec2(ip.x + icon, ip.y + icon), ImVec2(0, 0), ImVec2(1, 1), FadeCol(IM_COL32_WHITE, alpha));
+            ImGui::PushFont(fonts.semibold, 0);
+            ImGui::PushStyleColor(ImGuiCol_Text, FadeCol(text, alpha));
+            const std::string name = U8(e.sc.displayName);
+            ImGui::RenderTextEllipsis(dl, ImVec2(ip.x + icon + S(12), p.y + (rowH - ImGui::GetFontSize()) * 0.5f),
+                                      ImVec2(p.x + w - tgW - S(16), p.y + rowH), p.x + w - tgW - S(16), name.c_str(), nullptr, nullptr);
+            ImGui::PopStyleColor();
+            ImGui::PopFont();
+            ImGui::SetCursorScreenPos(ImVec2(p.x, p.y + rowH));
+            ImGui::Dummy(ImVec2(0, 0));
+            ImGui::PopID();
+        }
+        ImGui::EndChild();
+    }
+    if (changed) RefreshTintPreviews();
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape)) ImGui::CloseCurrentPopup();
+
+    // opens like the dialogs: a quick scale-up and fade, here from the button's corner
+    ImGuiWindow* win = ImGui::GetCurrentWindow();
+    const float t = anim::EnterAt(openedAt, 0, 0.0f, 0.22f);
+    const float grow = anim::Enabled() ? 0.94f + 0.06f * anim::EaseOutBack(std::min(1.0f, (float)(ImGui::GetTime() - openedAt) / 0.28f)) : 1.0f;
+    anim::TransformWindow(win, t, ImVec2(0, (1 - t) * -S(6)), grow, ImVec2(win->Pos.x + win->Size.x, win->Pos.y));
+    ImGui::EndPopup();
 }
 
 void App::DrawTaskbarStrip(float width)

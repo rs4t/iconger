@@ -6,6 +6,8 @@
 // its icon as always; only the colours change. Without that file the effect is removed.
 // Iconger posts the "Iconger.StartButton.Reload" message to the taskbar windows when the
 // file changes. Nothing on disk is changed; an Explorer restart removes it all.
+// While %LOCALAPPDATA%\Iconger\taskbar-accent.txt exists, the Start icon gets its matrix
+// instead, and so do the app buttons' icons (see "app buttons" below).
 #include <unknwn.h>
 #include <windows.h>
 #include <ocidl.h>
@@ -14,8 +16,10 @@
 #include <shlobj.h>
 #include <windows.graphics.effects.interop.h>
 #include <algorithm>
+#include <cmath>
 #include <array>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <sstream>
 #include <string>
@@ -27,14 +31,17 @@
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Graphics.Effects.h>
+#include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.Composition.h>
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Xaml.h>
 #include <winrt/Windows.UI.Xaml.Automation.h>
+#include <winrt/Windows.UI.Xaml.Automation.Peers.h>
 #include <winrt/Windows.UI.Xaml.Controls.h>
 #include <winrt/Windows.UI.Xaml.Hosting.h>
 #include <winrt/Windows.UI.Xaml.Input.h>
 #include <winrt/Windows.UI.Xaml.Media.h>
+#include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 
 #include "start_button_shared.h"
 
@@ -44,6 +51,9 @@ namespace wuc = winrt::Windows::UI::Composition;
 namespace wux = winrt::Windows::UI::Xaml;
 namespace wuxh = winrt::Windows::UI::Xaml::Hosting;
 namespace wuxm = winrt::Windows::UI::Xaml::Media;
+namespace wuxc = winrt::Windows::UI::Xaml::Controls;
+namespace wuxap = winrt::Windows::UI::Xaml::Automation::Peers;
+namespace wuxmi = winrt::Windows::UI::Xaml::Media::Imaging;
 
 namespace {
 
@@ -64,26 +74,66 @@ struct Instance {
 std::mutex g_mutex;
 std::vector<Instance> g_instances; // each is only used on its own UI thread
 
-std::wstring ColorPath()
+std::wstring DataPath(const wchar_t* name)
 {
     PWSTR base = nullptr;
     std::wstring path;
     if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &base)))
-        path = std::wstring(base) + L"\\Iconger\\" STARTBTN_COLOR_NAME;
+        path = std::wstring(base) + L"\\Iconger\\" + name;
     CoTaskMemFree(base);
     return path;
 }
 
-// The second line of the file: 20 numbers. False = no file (or a broken one): stock colours.
-bool ReadMatrix(Matrix& m)
+// 20 numbers on line `lineNo` (1-based) of the file. False = no file (or a broken one).
+bool ReadMatrixLine(const wchar_t* name, int lineNo, Matrix& m)
 {
-    std::ifstream f(ColorPath());
+    std::ifstream f(DataPath(name));
     std::string line;
-    if (!std::getline(f, line) || !std::getline(f, line)) return false;
+    for (int i = 0; i < lineNo; ++i)
+        if (!std::getline(f, line)) return false;
     std::istringstream in(line);
     for (float& v : m)
         if (!(in >> v)) return false;
     return true;
+}
+
+std::wstring Widen(const std::string& s)
+{
+    std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), (int)w.size());
+    return w;
+}
+
+// The accent tint for the taskbar app `appId`: false when it's off or this app isn't chosen.
+bool AccentFor(const std::wstring& appId, Matrix& m)
+{
+    std::ifstream f(DataPath(TASKBAR_ACCENT_NAME));
+    std::string line, on, which;
+    if (!std::getline(f, line)) return false;
+    std::istringstream in(line);
+    bool identity = true;
+    for (int i = 0; i < 20; ++i) {
+        if (!(in >> m[i])) return false;
+        identity &= std::abs(m[i] - ((i < 16 && i % 5 == 0) ? 1.0f : 0.0f)) < 1e-4f;
+    }
+    // At 0% strength: Windows' own icon, not our copy of it (a copy rendered back isn't quite the same)
+    if (identity) return false;
+    if (!std::getline(f, line) || !std::getline(f, line)) return false; // (line 2: the strength)
+    std::istringstream flags(line);
+    flags >> on >> which;
+    if (on != "on") return false;
+    if (which == "all") return true;
+    while (std::getline(f, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (!appId.empty() && _wcsicmp(Widen(line).c_str(), appId.c_str()) == 0) return true;
+    }
+    return false;
+}
+
+// The Start colours: the accent tint while it's on for Start, else the second line of the colour file.
+bool ReadMatrix(Matrix& m)
+{
+    return AccentFor(TASKBAR_START_ID, m) || ReadMatrixLine(STARTBTN_COLOR_NAME, 2, m);
 }
 
 // ---- the colour matrix effect (what Win2D's ColorMatrixEffect does, without Win2D) ----
@@ -212,17 +262,212 @@ void Recolor(const Instance& in)
     }
 }
 
+// ---- app buttons: tinted with the accent colour ----
+// An app icon is a XAML Image showing a bitmap Windows made from the app's icon. We render it
+// once (RenderTargetBitmap), keep those pixels, and show a recoloured copy in its place. When
+// the taskbar sets a new icon, that one is rendered and recoloured the same way.
+struct AppIcon {
+    DWORD thread = 0;
+    winrt::weak_ref<wuxc::Image> image;
+    winrt::weak_ref<wux::UIElement> button;
+    std::wstring appId, name;              // the button's, as UI Automation reports them (under g_mutex)
+    wuxm::ImageSource original{ nullptr }; // what the taskbar put there
+    wuxm::ImageSource tinted{ nullptr };   // our copy of it
+    std::vector<uint8_t> pixels;           // the original, premultiplied BGRA
+    int w = 0, h = 0, tries = 0;
+    bool rendering = false;
+    Matrix matrix{};
+};
+std::vector<std::shared_ptr<AppIcon>> g_apps; // under g_mutex; each used on its own UI thread
+
+// The button's app ID ("Appid: md.obsidian" in UI Automation) and name ("Obsidian (2) pinned").
+void ReadIdentity(AppIcon& a)
+{
+    auto button = a.button.get();
+    if (!button) return;
+    auto peer = wuxap::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+    if (!peer) return;
+    std::wstring id(peer.GetAutomationId()), name(peer.GetName());
+    const std::wstring prefix = L"Appid: ";
+    if (id.compare(0, prefix.size(), prefix) == 0) id.erase(0, prefix.size());
+    std::lock_guard<std::mutex> lock(g_mutex);
+    a.appId = id;
+    a.name = name;
+}
+
+// For Iconger, which matches its apps to these buttons (see TASKBAR_BUTTONS_NAME).
+void WriteButtons()
+{
+    std::string text;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        for (const auto& a : g_apps) {
+            if (a->appId.empty()) continue;
+            for (const std::wstring* s : { &a->appId, &a->name }) {
+                std::string u(WideCharToMultiByte(CP_UTF8, 0, s->c_str(), (int)s->size(), nullptr, 0, nullptr, nullptr), '\0');
+                WideCharToMultiByte(CP_UTF8, 0, s->c_str(), (int)s->size(), u.data(), (int)u.size(), nullptr, nullptr);
+                text += u;
+                text += s == &a->appId ? '\t' : '\n';
+            }
+        }
+        // (the lock also keeps two taskbars from writing at once)
+        const std::wstring path = DataPath(TASKBAR_BUTTONS_NAME), tmp = path + L".tmp";
+        std::ofstream(tmp, std::ios::binary | std::ios::trunc) << text;
+        MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
+}
+
+// Every tinted copy we made, and the taskbar's icon it was made from. Some buttons have a
+// second image that copies the first one's picture: that one must never take our copy for
+// Windows' icon (it would "restore" to a tinted copy). (Under g_mutex.)
+std::map<void*, wuxm::ImageSource> g_copies;
+
+// The taskbar's icon behind `src` if it's one of our copies, else null.
+wuxm::ImageSource CopyOf(const wuxm::ImageSource& src)
+{
+    std::lock_guard<std::mutex> lock(g_mutex);
+    auto it = g_copies.find(winrt::get_abi(src));
+    return it == g_copies.end() ? nullptr : it->second;
+}
+
+void ShowTinted(AppIcon& a, const wuxc::Image& img, const Matrix& m)
+{
+    wuxmi::WriteableBitmap bmp(a.w, a.h);
+    uint8_t* out = bmp.PixelBuffer().data();
+    for (size_t i = 0; i + 3 < a.pixels.size(); i += 4) {
+        const uint8_t* p = &a.pixels[i];
+        if (!p[3]) { out[i] = out[i + 1] = out[i + 2] = out[i + 3] = 0; continue; }
+        const float al = p[3] / 255.0f, in[4] = { p[2] / 255.0f / al, p[1] / 255.0f / al, p[0] / 255.0f / al, al };
+        float c[4];
+        for (int k = 0; k < 4; ++k) {
+            float v = m[16 + k];
+            for (int j = 0; j < 4; ++j) v += in[j] * m[j * 4 + k];
+            c[k] = std::clamp(v, 0.0f, 1.0f);
+        }
+        out[i] = (uint8_t)(c[2] * c[3] * 255 + 0.5f);
+        out[i + 1] = (uint8_t)(c[1] * c[3] * 255 + 0.5f);
+        out[i + 2] = (uint8_t)(c[0] * c[3] * 255 + 0.5f);
+        out[i + 3] = (uint8_t)(c[3] * 255 + 0.5f);
+    }
+    bmp.Invalidate();
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (a.tinted) g_copies.erase(winrt::get_abi(a.tinted));
+        g_copies.insert_or_assign(winrt::get_abi(bmp.as<wuxm::ImageSource>()), a.original);
+    }
+    a.tinted = bmp;
+    a.matrix = m;
+    img.Source(bmp); // (our Source callback sees it's ours and does nothing)
+}
+
+void TintApp(const std::shared_ptr<AppIcon>& a);
+
+void RenderApp(const std::shared_ptr<AppIcon>& a, const wuxc::Image& img)
+{
+    if (a->rendering) return;
+    a->rendering = true;
+    wuxmi::RenderTargetBitmap rtb;
+    auto dispatcher = img.Dispatcher();
+    auto done = [a, dispatcher](bool ok, std::vector<uint8_t> px, int w, int h) {
+        dispatcher.RunAsync(winrt::Windows::UI::Core::CoreDispatcherPriority::Normal, [a, ok, px = std::move(px), w, h]() mutable {
+            a->rendering = false;
+            const bool empty = std::none_of(px.begin(), px.end(), [](uint8_t b) { return b != 0; });
+            auto img = a->image.get();
+            if (!img) return;
+            if (!ok || empty) { // not drawn yet (it just arrived): look again in a moment, a few times
+                if (++a->tries > 6) return;
+                wux::DispatcherTimer t;
+                t.Interval(std::chrono::milliseconds(500));
+                t.Tick([a](const wf::IInspectable& s, const wf::IInspectable&) {
+                    s.as<wux::DispatcherTimer>().Stop();
+                    try { TintApp(a); } catch (...) {}
+                });
+                t.Start();
+                return;
+            }
+            if (img.Source() != a->original) { TintApp(a); return; } // changed meanwhile
+            a->pixels = std::move(px);
+            a->w = w;
+            a->h = h;
+            a->tries = 0;
+            TintApp(a);
+        });
+    };
+    rtb.RenderAsync(img).Completed([rtb, done](const wf::IAsyncAction&, wf::AsyncStatus status) {
+        if (status != wf::AsyncStatus::Completed) { done(false, {}, 0, 0); return; }
+        try {
+            rtb.GetPixelsAsync().Completed([rtb, done](const wf::IAsyncOperation<winrt::Windows::Storage::Streams::IBuffer>& op, wf::AsyncStatus s) {
+                if (s != wf::AsyncStatus::Completed) { done(false, {}, 0, 0); return; }
+                auto buf = op.GetResults();
+                const int w = rtb.PixelWidth(), h = rtb.PixelHeight();
+                if (w <= 0 || h <= 0 || buf.Length() < (uint32_t)w * h * 4) { done(false, {}, 0, 0); return; }
+                done(true, std::vector<uint8_t>(buf.data(), buf.data() + (size_t)w * h * 4), w, h);
+            });
+        } catch (...) {
+            done(false, {}, 0, 0);
+        }
+    });
+}
+
+// Brings one app icon in line with the accent file: tinted copy, or the taskbar's own icon.
+void TintApp(const std::shared_ptr<AppIcon>& a)
+{
+    auto img = a->image.get();
+    if (!img) return;
+    Matrix m{};
+    ReadIdentity(*a);
+    std::wstring appId;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        appId = a->appId;
+    }
+    const bool on = AccentFor(appId, m);
+    auto src = img.Source();
+    const bool ours = a->tinted && src == a->tinted;
+    if (!ours && src) {
+        if (auto real = CopyOf(src)) { // another image's tinted copy: go back to the real icon first
+            img.Source(real);          // (our Source callback takes it from there)
+            return;
+        }
+    }
+    if (!on) {
+        if (ours) img.Source(a->original);
+        if (a->tinted) {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_copies.erase(winrt::get_abi(a->tinted));
+        }
+        a->tinted = nullptr;
+        return;
+    }
+    if (ours) {
+        if (a->matrix != m) ShowTinted(*a, img, m); // the accent changed
+        return;
+    }
+    if (!src) return;
+    if (src == a->original && !a->pixels.empty()) { ShowTinted(*a, img, m); return; } // same icon, set again
+    a->original = src; // a new icon from the taskbar
+    a->pixels.clear();
+    RenderApp(a, img);
+}
+
 void RecolorThread()
 {
     std::vector<Instance> mine;
+    std::vector<std::shared_ptr<AppIcon>> apps;
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         for (const auto& in : g_instances)
             if (in.thread == GetCurrentThreadId()) mine.push_back(in);
+        for (const auto& a : g_apps)
+            if (a->thread == GetCurrentThreadId()) apps.push_back(a);
     }
     for (const auto& in : mine) {
         try { Recolor(in); } catch (...) {}
     }
+    for (const auto& a : apps) {
+        try { TintApp(a); } catch (...) {}
+    }
+    if (!apps.empty()) WriteButtons(); // (names change as windows open and close)
 }
 
 const UINT g_reloadMsg = RegisterWindowMessageW(STARTBTN_RELOAD_MSG);
@@ -252,9 +497,9 @@ bool IsTaskbarClass(HWND hwnd)
 void HookTaskbarWindows()
 {
     EnumThreadWindows(GetCurrentThreadId(), [](HWND hwnd, LPARAM) -> BOOL {
-        if (IsTaskbarClass(hwnd) && GetPropW(hwnd, STARTBTN_PROP) != STARTBTN_ATTACHED &&
+        if (IsTaskbarClass(hwnd) && GetPropW(hwnd, STARTBTN_PROP) != STARTBTN_ATTACHED_ACCENT &&
             SetWindowSubclass(hwnd, TaskbarProc, 1, 0))
-            SetPropW(hwnd, STARTBTN_PROP, STARTBTN_ATTACHED);
+            SetPropW(hwnd, STARTBTN_PROP, STARTBTN_ATTACHED_ACCENT);
         return TRUE;
     }, 0);
 }
@@ -265,9 +510,9 @@ void MarkBusy()
     EnumWindows([](HWND hwnd, LPARAM) -> BOOL {
         DWORD pid = 0;
         GetWindowThreadProcessId(hwnd, &pid);
-        const HANDLE mark = pid == GetCurrentProcessId() && IsTaskbarClass(hwnd) ? GetPropW(hwnd, STARTBTN_PROP) : STARTBTN_ATTACHED;
+        const HANDLE mark = pid == GetCurrentProcessId() && IsTaskbarClass(hwnd) ? GetPropW(hwnd, STARTBTN_PROP) : STARTBTN_ATTACHED_ACCENT;
         // (an old helper holding the connection is reported as itself, not as another program)
-        if (mark != STARTBTN_ATTACHED && mark != STARTBTN_OLD_PICTURE) SetPropW(hwnd, STARTBTN_PROP, STARTBTN_BUSY);
+        if (mark != STARTBTN_ATTACHED_ACCENT && mark != STARTBTN_ATTACHED && mark != STARTBTN_ATTACHED_ACCENT_ALL && mark != STARTBTN_OLD_PICTURE) SetPropW(hwnd, STARTBTN_PROP, STARTBTN_BUSY);
         return TRUE;
     }, 0);
 }
@@ -350,6 +595,61 @@ void Attach(const wux::FrameworkElement& icon)
     Recolor(in);
 }
 
+bool IsTaskListButton(const wux::DependencyObject& o)
+{
+    return std::wstring(winrt::get_class_name(o)).find(L"TaskListButton") != std::wstring::npos;
+}
+
+// The app icon of a taskbar button (not its badge, the small picture some apps put on it).
+// Its taskbar button, or null if it's not one.
+wux::UIElement AppButtonOf(const wuxc::Image& img)
+{
+    const std::wstring name(img.Name());
+    if (name.find(L"Overlay") != std::wstring::npos || name.find(L"Badge") != std::wstring::npos) return nullptr;
+    wux::DependencyObject cur = img;
+    for (int i = 0; i < 12 && cur; ++i) {
+        cur = wuxm::VisualTreeHelper::GetParent(cur);
+        if (cur && IsTaskListButton(cur)) return cur.try_as<wux::UIElement>();
+    }
+    return nullptr;
+}
+
+void AttachApp(const wuxc::Image& img)
+{
+    auto button = AppButtonOf(img);
+    if (!button) return;
+    auto a = std::make_shared<AppIcon>();
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        // forget icons that are gone (the button closed), and don't attach twice
+        g_apps.erase(std::remove_if(g_apps.begin(), g_apps.end(), [](const auto& x) {
+            return x->thread == GetCurrentThreadId() && !x->image.get(); }), g_apps.end());
+        for (const auto& x : g_apps)
+            if (x->image.get() == img) return;
+        a->thread = GetCurrentThreadId();
+        a->image = winrt::make_weak(img);
+        a->button = winrt::make_weak(button);
+        g_apps.push_back(a);
+    }
+    HookTaskbarWindows();
+    img.RegisterPropertyChangedCallback(wuxc::Image::SourceProperty(), [a](const wux::DependencyObject&, const wux::DependencyProperty&) {
+        try { TintApp(a); } catch (...) {}
+    });
+    TintApp(a);
+    WriteButtons();
+}
+
+void AttachAppsIn(const wux::DependencyObject& root, int depth = 0)
+{
+    if (depth > 12) return;
+    int n = wuxm::VisualTreeHelper::GetChildrenCount(root);
+    for (int i = 0; i < n; ++i) {
+        auto child = wuxm::VisualTreeHelper::GetChild(root, i);
+        if (auto img = child.try_as<wuxc::Image>()) AttachApp(img);
+        AttachAppsIn(child, depth + 1);
+    }
+}
+
 struct Watcher : winrt::implements<Watcher, IVisualTreeServiceCallback2> {
     winrt::com_ptr<IXamlDiagnostics> diag;
 
@@ -358,14 +658,22 @@ struct Watcher : winrt::implements<Watcher, IVisualTreeServiceCallback2> {
         if (mutation != Add || !element.Type) return S_OK;
         const bool icon = element.Name && wcscmp(element.Name, L"Icon") == 0 && wcsstr(element.Type, L"AnimatedVisualPlayer");
         const bool button = wcscmp(element.Type, L"Taskbar.ExperienceToggleButton") == 0;
-        if (!icon && !button) return S_OK;
+        const bool image = wcscmp(element.Type, L"Windows.UI.Xaml.Controls.Image") == 0;
+        const bool appButton = wcsstr(element.Type, L"TaskListButton") != nullptr;
+        if (!icon && !button && !image && !appButton) return S_OK;
         try {
             wf::IInspectable obj;
             if (FAILED(diag->GetIInspectableFromHandle(element.Handle, reinterpret_cast<::IInspectable**>(winrt::put_abi(obj)))))
                 return S_OK;
             auto fe = obj.try_as<wux::FrameworkElement>();
             if (!fe) return S_OK;
-            if (icon) Attach(fe);
+            if (image) AttachApp(fe.as<wuxc::Image>());
+            else if (appButton) { // its icon may be added before the button is in the tree: look again once it's loaded
+                AttachAppsIn(fe);
+                fe.Loaded([](const wf::IInspectable& s, const wux::RoutedEventArgs&) {
+                    try { AttachAppsIn(s.as<wux::DependencyObject>()); } catch (...) {}
+                });
+            } else if (icon) Attach(fe);
             else if (IsStartButton(fe))
                 if (auto found = FindIcon(fe)) Attach(found);
         } catch (...) {

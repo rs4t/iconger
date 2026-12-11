@@ -45,7 +45,8 @@ void App::Init(HWND hwnd, float dpiScale)
     // keep the login entry pointing at this exe (it may have been moved)
     if (KeepsRunningInBackground() && m_startsWithWindows) SetStartWithWindows(true, ExePath());
     RemoveOldStartButtonPicture(); // 0.13.0 showed a picture; now the icon is recoloured
-    if (HasStartButtonColor()) m_startHelper = EnsureStartButtonHelper(m_startHelperError);
+    UpdateAccentTint();
+    if (HasStartButtonColor() || HasAccentTint()) m_startHelper = EnsureStartButtonHelper(m_startHelperError);
     // re-applies icons apps put back, and refreshes the "Running now" list
     SetTimer(m_hwnd, kKeeperTimerId, 2000, nullptr);
 }
@@ -115,10 +116,13 @@ bool App::OnKeeperTimer(bool refreshList)
 {
     m_keeper.Tick();
     // EXPERIMENTAL: Explorer forgets the Start button helper when it restarts
-    if (HasStartButtonColor()) {
+    if (HasStartButtonColor() || HasAccentTint()) {
         StartHelper before = m_startHelper;
         m_startHelper = EnsureStartButtonHelper(m_startHelperError);
-        if (m_startHelper != before && m_editing >= 0 && m_entries[m_editing].sc.startButton) return true;
+        // the accent colour changed (new wallpaper, or Settings): the helper retints, the Start preview follows
+        const bool accent = UpdateAccentTint() && IsWindowVisible(m_hwnd);
+        if (accent) RefreshTintPreviews();
+        if (accent || (m_startHelper != before && m_editing >= 0 && m_entries[m_editing].sc.startButton)) return true;
     }
     // the "Running now" list follows apps opening and closing, but only while it's on screen
     // (OnShown reloads everything when the window comes back)
@@ -153,6 +157,25 @@ void App::SetUnpinnedIcons(bool enable)
     }
     for (auto& e : m_entries)
         if (e.sc.running) ReloadEntry(e);
+}
+
+// EXPERIMENTAL: app icons and the Start button follow Windows' accent colour (via the helper in Explorer).
+void App::SetAccentTint(bool enable)
+{
+    if (!::SetAccentTint(enable)) {
+        ui::Toast(ui::ToastKind::Error, "Couldn't read Windows' accent colour.");
+        return;
+    }
+    if (enable) m_startHelper = EnsureStartButtonHelper(m_startHelperError);
+    UpdateStartWithWindows(); // the helper has to be loaded again after each sign-in
+    RefreshTintPreviews();
+    if (!enable) return;
+    if (m_startHelper == StartHelper::Busy)
+        ui::Toast(ui::ToastKind::Warning, "Another program is already customizing the taskbar, so the tint can't show while it runs.");
+    else if (m_startHelper == StartHelper::NeedsRestart)
+        ui::Toast(ui::ToastKind::Warning, "Restart Explorer once to see the tint (Iconger was updated).");
+    else if (m_startHelper == StartHelper::Failed)
+        ui::Toast(ui::ToastKind::Error, "The taskbar couldn't change: " + m_startHelperError + ".");
 }
 
 // Running apps with a taskbar button that aren't pinned (listed even while the
@@ -250,7 +273,21 @@ Texture App::LoadEntryIcon(const PinnedShortcut& sc, float px) const
     // until Explorer restarts. Fall back to the shell for Store apps etc.
     if (!LoadIconImage(path, index, size, img))
         LoadShellItemImage(ShellPath(sc), size, img);
+    ColorMatrix tint{}; // EXPERIMENTAL: as the taskbar shows it, with the accent tint
+    if (AccentTintFor(EntryAppId(sc), tint)) ApplyColorMatrix(img, tint);
     return Texture(img);
+}
+
+std::wstring App::EntryAppId(const PinnedShortcut& sc) const
+{
+    return TaskbarAppId(sc.startButton, sc.aumid, sc.displayName);
+}
+
+void App::RefreshTintPreviews()
+{
+    if (!IsWindowVisible(m_hwnd)) return; // no graphics while hidden; OnShown reloads them
+    for (auto& e : m_entries) e.icon = LoadEntryIcon(e.sc, S(40));
+    if (m_editing >= 0) m_editingPreview = LoadEntryIcon(m_entries[m_editing].sc, S(96));
 }
 
 void App::Reload()

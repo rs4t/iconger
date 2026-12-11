@@ -77,11 +77,227 @@ bool StartButtonSupported()
 namespace {
 
 std::wstring ColorFile() { return DataDir() + L"\\" STARTBTN_COLOR_NAME; }
+std::wstring AccentFile() { return DataDir() + L"\\" TASKBAR_ACCENT_NAME; }
 std::wstring OldPictureFile() { return DataDir() + L"\start-button.png"; }
+
+bool WriteTextFile(const std::wstring& path, const std::string& text)
+{
+    const std::wstring tmp = path + L".tmp";
+    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+    DWORD written = 0;
+    bool ok = f != INVALID_HANDLE_VALUE && WriteFile(f, text.data(), (DWORD)text.size(), &written, nullptr) && written == text.size();
+    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
+    if (!ok || !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
+        DeleteFileW(tmp.c_str());
+        return false;
+    }
+    return true;
+}
+
+std::string MatrixText(const ColorMatrix& m)
+{
+    std::string text;
+    for (float v : m) {
+        char num[32];
+        sprintf_s(num, "%.6g ", v);
+        text += num;
+    }
+    return text + "\n";
+}
+
+// Windows' accent colour (it follows the wallpaper when Settings has it on Automatic).
+bool AccentColor(uint32_t& abgr)
+{
+    DWORD v = 0, size = sizeof(v);
+    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\DWM", L"AccentColor", RRF_RT_REG_DWORD, nullptr, &v, &size) != ERROR_SUCCESS)
+        return false;
+    abgr = v; // 0xAABBGGRR, like IconAdjust::tintColor
+    return true;
+}
 
 } // namespace
 
 bool HasStartButtonColor() { return FileExists(ColorFile()); }
+
+ColorMatrix AccentTintMatrix(uint32_t accent, float strength)
+{
+    IconAdjust a;
+    a.tintAmount = strength;
+    a.tintColor = accent;
+    return AdjustColorMatrix(a);
+}
+
+namespace {
+
+// What's in the accent file (read once, then kept here; Iconger is the only writer).
+struct Accent {
+    bool loaded = false;
+    bool on = false;
+    bool all = true;
+    float strength = 70; // the editor's default tint
+    std::vector<std::wstring> chosen;
+    std::string written; // the file as last written, so checking every 2 s is cheap
+};
+Accent g_accent;
+
+std::string Utf8(const std::wstring& w)
+{
+    std::string s(WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), nullptr, 0, nullptr, nullptr), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), (int)w.size(), s.data(), (int)s.size(), nullptr, nullptr);
+    return s;
+}
+
+std::wstring Wide(const std::string& s)
+{
+    std::wstring w(MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, s.data(), (int)s.size(), w.data(), (int)w.size());
+    return w;
+}
+
+std::vector<std::string> Lines(const std::string& text)
+{
+    std::vector<std::string> out;
+    std::string line;
+    for (char c : text) {
+        if (c == '\n') { out.push_back(line); line.clear(); }
+        else if (c != '\r') line += c;
+    }
+    if (!line.empty()) out.push_back(line);
+    return out;
+}
+
+Accent& LoadAccent()
+{
+    if (g_accent.loaded) return g_accent;
+    g_accent.loaded = true;
+    std::vector<uint8_t> bytes;
+    if (!ReadWholeFile(AccentFile(), bytes)) return g_accent;
+    const auto lines = Lines(std::string(bytes.begin(), bytes.end()));
+    float v = 0;
+    if (lines.size() > 1 && sscanf_s(lines[1].c_str(), "%f", &v) == 1) g_accent.strength = std::clamp(v, 0.0f, 100.0f);
+    if (lines.size() > 2) {
+        g_accent.on = lines[2].rfind("on", 0) == 0;
+        g_accent.all = lines[2].find("chosen") == std::string::npos;
+    } else {
+        g_accent.on = true; // (a file from a test build: just the matrix and strength)
+    }
+    for (size_t i = 3; i < lines.size(); ++i)
+        if (!lines[i].empty()) g_accent.chosen.push_back(Wide(lines[i]));
+    return g_accent;
+}
+
+// Writes the file for the helper (see TASKBAR_ACCENT_NAME) if it changed. True if it did.
+bool WriteAccent()
+{
+    Accent& a = LoadAccent();
+    uint32_t color = 0;
+    if (!AccentColor(color)) return false;
+    char line[64];
+    sprintf_s(line, "%g\n%s %s\n", a.strength, a.on ? "on" : "off", a.all ? "all" : "chosen");
+    std::string text = MatrixText(AccentTintMatrix(color, a.strength)) + line;
+    for (const auto& id : a.chosen) text += Utf8(id) + "\n";
+    if (text == a.written || !WriteTextFile(AccentFile(), text)) return false;
+    a.written = text;
+    NotifyHelper();
+    return true;
+}
+
+bool Chosen(const std::wstring& appId)
+{
+    for (const auto& id : LoadAccent().chosen)
+        if (_wcsicmp(id.c_str(), appId.c_str()) == 0) return true;
+    return false;
+}
+
+} // namespace
+
+bool HasAccentTint() { return LoadAccent().on; }
+
+bool SetAccentTint(bool on)
+{
+    Accent& a = LoadAccent();
+    uint32_t color = 0;
+    if (on && !AccentColor(color)) return false;
+    a.on = on;
+    a.written.clear(); // write it even if it looks the same
+    if (!WriteAccent()) return !on;
+    if (on) {
+        std::string ignored;
+        EnsureStartButtonHelper(ignored);
+    }
+    return true;
+}
+
+bool UpdateAccentTint() { return HasAccentTint() && WriteAccent(); }
+
+float AccentTintStrength() { return LoadAccent().strength; }
+
+void SetAccentTintStrength(float percent)
+{
+    LoadAccent().strength = std::clamp(percent, 0.0f, 100.0f);
+    WriteAccent();
+}
+
+bool AccentTintAll() { return LoadAccent().all; }
+
+void SetAccentTintAll(bool all)
+{
+    LoadAccent().all = all;
+    WriteAccent();
+}
+
+bool IsAccentTinted(const std::wstring& appId)
+{
+    const Accent& a = LoadAccent();
+    return a.on && !appId.empty() && (a.all || Chosen(appId));
+}
+
+void SetAccentTinted(const std::wstring& appId, bool tinted)
+{
+    if (appId.empty() || Chosen(appId) == tinted) return;
+    auto& list = LoadAccent().chosen;
+    if (tinted) list.push_back(appId);
+    else list.erase(std::remove_if(list.begin(), list.end(), [&](const std::wstring& id) { return _wcsicmp(id.c_str(), appId.c_str()) == 0; }), list.end());
+    WriteAccent();
+}
+
+bool AccentTintFor(const std::wstring& appId, ColorMatrix& m)
+{
+    uint32_t color = 0;
+    if (!IsAccentTinted(appId) || !AccentColor(color)) return false;
+    m = AccentTintMatrix(color, AccentTintStrength());
+    return true;
+}
+
+std::wstring MatchTaskbarButton(const std::string& buttons, const std::wstring& name)
+{
+    // a button is named after its app, then maybe " (2)", " - 1 running window", " pinned"
+    std::wstring loose;
+    for (const auto& line : Lines(buttons)) {
+        const size_t tab = line.find('\t');
+        if (tab == std::string::npos || name.empty()) continue;
+        const std::wstring id = Wide(line.substr(0, tab)), label = Wide(line.substr(tab + 1));
+        if (label.size() < name.size() || _wcsnicmp(label.c_str(), name.c_str(), name.size()) != 0) continue;
+        const std::wstring rest = label.substr(name.size());
+        if (rest.empty() || rest.rfind(L" (", 0) == 0 || rest.rfind(L" - ", 0) == 0 || rest == L" pinned") return id;
+        if (loose.empty() && rest[0] == L' ') loose = id; // another language's "pinned", say
+    }
+    return loose;
+}
+
+std::wstring TaskbarAppId(bool startButton, const std::wstring& aumid, const std::wstring& displayName)
+{
+    if (startButton) return TASKBAR_START_ID;
+    if (!aumid.empty()) return aumid; // shortcuts with an app ID group under it on the taskbar
+    static std::string buttons; // what the helper wrote, read again at most once a second
+    static ULONGLONG readAt = 0;
+    if (!readAt || GetTickCount64() - readAt > 1000) {
+        std::vector<uint8_t> bytes;
+        buttons = ReadWholeFile(DataDir() + L"\\" TASKBAR_BUTTONS_NAME, bytes) ? std::string(bytes.begin(), bytes.end()) : "";
+        readAt = GetTickCount64();
+    }
+    return MatchTaskbarButton(buttons, displayName);
+}
 
 bool LoadStartButtonColor(IconAdjust& out)
 {
@@ -101,20 +317,7 @@ bool SetStartButtonColor(const IconAdjust& adj, std::string& error)
 {
     char line[160];
     sprintf_s(line, "%g %g %g %g %g %08x\n", adj.hue, adj.saturation, adj.brightness, adj.contrast, adj.tintAmount, adj.tintColor);
-    std::string text = line;
-    for (float v : AdjustColorMatrix(adj)) {
-        char num[32];
-        sprintf_s(num, "%.6g ", v);
-        text += num;
-    }
-    text += "\n";
-    const std::wstring path = ColorFile(), tmp = path + L".tmp";
-    HANDLE f = CreateFileW(tmp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
-    DWORD written = 0;
-    bool ok = f != INVALID_HANDLE_VALUE && WriteFile(f, text.data(), (DWORD)text.size(), &written, nullptr) && written == text.size();
-    if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
-    if (!ok || !MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING)) {
-        DeleteFileW(tmp.c_str());
+    if (!WriteTextFile(ColorFile(), line + MatrixText(AdjustColorMatrix(adj)))) {
         error = "couldn't save the colours";
         return false;
     }
@@ -232,7 +435,9 @@ Image StartButtonPreview(int size)
 {
     Image img = StockStartLogo(size);
     IconAdjust adj;
-    if (LoadStartButtonColor(adj)) ApplyColorMatrix(img, AdjustColorMatrix(adj));
+    ColorMatrix m{};
+    if (AccentTintFor(TASKBAR_START_ID, m)) ApplyColorMatrix(img, m);
+    else if (LoadStartButtonColor(adj)) ApplyColorMatrix(img, AdjustColorMatrix(adj));
     return img;
 }
 
@@ -242,7 +447,8 @@ StartHelper EnsureStartButtonHelper(std::string& error)
     HWND tray = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (!tray) return StartHelper::Starting; // Explorer is (re)starting
     const HANDLE mark = GetPropW(tray, STARTBTN_PROP);
-    if (mark == STARTBTN_ATTACHED) return StartHelper::Ready;
+    if (mark == STARTBTN_ATTACHED_ACCENT) return StartHelper::Ready;
+    if (mark == STARTBTN_ATTACHED || mark == STARTBTN_ATTACHED_ACCENT_ALL) return HasAccentTint() ? StartHelper::NeedsRestart : StartHelper::Ready;
     if (mark == STARTBTN_OLD_PICTURE) return StartHelper::NeedsRestart;
 
     // Don't load it into the same Explorer again right away: it attaches a moment after
