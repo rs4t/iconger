@@ -66,6 +66,10 @@ void RemoveStartMenuShortcut();
 bool CreateAppShortcut(const std::wstring& lnkPath, const std::wstring& aumid,
                        const std::wstring& iconPath, int iconIndex);
 
+/// The packaged app's own taskbar logo (a 256 px .png inside its install folder), read from
+/// the package itself, so it works even when the shell can't draw the app. Empty if none.
+std::wstring AppLogoFile(const std::wstring& aumid);
+
 /// Read one .lnk. Returns false if it cannot be loaded.
 bool ReadShortcut(const std::wstring& lnkPath, PinnedShortcut& out);
 

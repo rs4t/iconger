@@ -6,6 +6,7 @@
 #include <propkey.h>
 #include <propvarutil.h>
 #include <wrl/client.h>
+#include <appmodel.h>
 #include <algorithm>
 #include <cstring>
 #include <cwctype>
@@ -205,6 +206,41 @@ std::wstring AppDisplayName(const std::wstring& aumid)
     if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &name)) && name) out = name;
     CoTaskMemFree(name);
     return out;
+}
+
+std::wstring AppLogoFile(const std::wstring& aumid)
+{
+    // Not through the shell: after an app update it can keep the old version's details.
+    const size_t bang = aumid.find(L'!');
+    if (bang == std::wstring::npos) return {};
+    const std::wstring family = aumid.substr(0, bang), appId = aumid.substr(bang + 1);
+    UINT32 count = 0, len = 0;
+    if (GetPackagesByPackageFamily(family.c_str(), &count, nullptr, &len, nullptr) != ERROR_INSUFFICIENT_BUFFER || !count) return {};
+    std::vector<PWSTR> names(count);
+    std::vector<wchar_t> buf(len);
+    if (GetPackagesByPackageFamily(family.c_str(), &count, names.data(), &len, buf.data()) != ERROR_SUCCESS) return {};
+    for (PWSTR full : names) {
+        UINT32 pathLen = 0;
+        if (GetPackagePathByFullName(full, &pathLen, nullptr) != ERROR_INSUFFICIENT_BUFFER) continue;
+        std::wstring dir(pathLen, L'\0');
+        if (GetPackagePathByFullName(full, &pathLen, dir.data()) != ERROR_SUCCESS) continue;
+        dir.resize(wcslen(dir.c_str()));
+        // <Application Id="App" ...> <uap:VisualElements ... Square44x44Logo="Assets\Logo.png">
+        std::vector<uint8_t> bytes;
+        if (!ReadWholeFile(dir + L"\\AppxManifest.xml", bytes)) continue;
+        const std::wstring xml = Utf8ToWide(std::string(bytes.begin(), bytes.end()));
+        const size_t app = xml.find(L"Id=\"" + appId + L"\"");
+        const std::wstring attr = L"Square44x44Logo=\"";
+        const size_t at = app == std::wstring::npos ? app : xml.find(attr, app);
+        const size_t end = at == std::wstring::npos ? at : xml.find(L'"', at + attr.size());
+        if (end == std::wstring::npos) continue;
+        const std::wstring logo = xml.substr(at + attr.size(), end - at - attr.size());
+        const std::wstring ext = LowerExt(logo), base = dir + L"\\" + logo.substr(0, logo.size() - ext.size());
+        // the taskbar shows the "unplated" one (no coloured tile behind it)
+        for (const wchar_t* v : { L".targetsize-256_altform-unplated", L".targetsize-256", L".scale-400", L".scale-200", L"" })
+            if (FileExists(base + v + ext)) return base + v + ext;
+    }
+    return {};
 }
 
 std::wstring AppShortcutsFolder(bool create)

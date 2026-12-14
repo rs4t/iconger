@@ -229,6 +229,11 @@ static void TestPackagedApps()
     CHECK(sc.iconIndex == 21 && _wcsicmp(ExpandEnv(sc.iconPath).c_str(), ico.c_str()) == 0);
     Image img;
     CHECK(LoadShellItemImage(AppsFolderPath(settings), 64, img) && HasOpaquePixel(img));
+
+    // its logo straight from the package (what a restored Store pin gets as its icon file)
+    std::wstring logo = AppLogoFile(settings);
+    CHECK(FileExists(logo) && LowerExt(logo) == L".png");
+    CHECK(AppLogoFile(L"Nope_0000000000000!Nothing").empty());
 }
 
 static void TestAdjust()

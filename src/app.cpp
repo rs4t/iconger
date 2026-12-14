@@ -301,14 +301,20 @@ void App::Reload()
         e.icon = LoadEntryIcon(e.sc, S(40));
         m_entries.push_back(std::move(e));
     }
-    bool backupChanged = false;
+    bool backupChanged = false, healed = false;
     for (auto& sc : EnumeratePinnedShortcuts()) {
         // A pin made from one of our packaged-app shortcuts started out as the app's own
         // icon. Remember that, so Restore can give it back like for any other pin.
         // (Only while it has a custom icon: once restored, it has none.)
-        if (!sc.iconPath.empty() && !m_backup.Has(sc.lnkPath) && !IcongerAppShortcut(sc).empty()) {
+        if (!sc.iconPath.empty() && !IsOwnIconFile(sc.iconPath) && !m_backup.Has(sc.lnkPath) && !IcongerAppShortcut(sc).empty()) {
             m_backup.RecordIfMissing(sc.lnkPath, IconBackupEntry{ L"", 0 });
             backupChanged = true;
+        }
+        // A Store app pin left with no icon file (restored by an older version) shows a
+        // blank page on the taskbar: give it the app's own icon as a file.
+        if (sc.onTaskbar && sc.iconPath.empty() && NeedsOwnIconFile(sc)) {
+            std::wstring own = WriteOwnIconFile(sc.aumid);
+            if (!own.empty() && SetShortcutIcon(sc.lnkPath, own, 0)) { sc.iconPath = own; healed = true; }
         }
         Entry e;
         e.sc = std::move(sc);
@@ -316,6 +322,7 @@ void App::Reload()
         m_entries.push_back(std::move(e));
     }
     if (backupChanged) m_backup.Save();
+    if (healed) SignalIconChange();
     AddRunningApps();
     m_editing = -1;
     if (!keepLnk.empty()) {
@@ -737,6 +744,9 @@ void App::RestoreOriginal(const std::wstring& lnkPath, bool quiet)
     std::string name = U8(FileStem(lnkPath));
     for (const auto& e : m_entries) // "Firefox", not "Firefox (2)"
         if (_wcsicmp(e.sc.lnkPath.c_str(), lnkPath.c_str()) == 0) name = U8(e.sc.displayName);
+    PinnedShortcut sc;
+    if (path.empty() && ReadShortcut(lnkPath, sc) && NeedsOwnIconFile(sc))
+        path = WriteOwnIconFile(sc.aumid); // else a blank page on the taskbar
 
     if (FileExists(lnkPath) && !SetShortcutIcon(lnkPath, path, index)) {
         ui::Toast(ui::ToastKind::Error, "Couldn't restore " + name + ".");
@@ -746,7 +756,7 @@ void App::RestoreOriginal(const std::wstring& lnkPath, bool quiet)
     for (const auto& e : m_entries) {
         if (_wcsicmp(e.sc.lnkPath.c_str(), lnkPath.c_str()) != 0) continue;
         std::wstring ours = IcongerAppShortcut(e.sc);
-        if (!ours.empty()) SetShortcutIcon(ours, L"", 0);
+        if (!ours.empty()) SetShortcutIcon(ours, path, 0); // so pinning it again gives the app's own icon too
     }
     m_backup.Remove(lnkPath);
     m_backup.Save();

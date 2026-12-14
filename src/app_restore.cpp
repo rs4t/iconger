@@ -96,7 +96,7 @@ void App::DrawRestorePage()
             const std::wstring app = entry->sc.aumid.empty() ? L"" : AppsFolderPath(entry->sc.aumid);
             r.orig = b.iconPath.empty() ? &OriginalIcon(key, app.empty() ? entry->sc.targetPath : L"", 0, app)
                                         : &OriginalIcon(key, b.iconPath, b.iconIndex, app);
-            r.sub = "Original: " + (b.iconPath.empty() ? std::string("the app's own icon")
+            r.sub = "Original: " + (b.iconPath.empty() || IsOwnIconFile(b.iconPath) ? std::string("the app's own icon")
                                    : U8(FileStem(b.iconPath) + LowerExt(b.iconPath)) + (b.iconIndex ? " #" + std::to_string(b.iconIndex) : ""));
         } else {
             r.sub = "No longer pinned";

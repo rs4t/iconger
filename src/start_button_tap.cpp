@@ -604,10 +604,16 @@ bool IsTaskListButton(const wux::DependencyObject& o)
 // Its taskbar button, or null if it's not one.
 wux::UIElement AppButtonOf(const wuxc::Image& img)
 {
-    const std::wstring name(img.Name());
-    if (name.find(L"Overlay") != std::wstring::npos || name.find(L"Badge") != std::wstring::npos) return nullptr;
+    // The badge (Taskbar.Badge#BadgeControl) can hold an unnamed image of its own. A copy of it
+    // would be a snapshot taken while the badge animates in: half drawn, and never updated.
+    auto badgeLike = [](const wux::DependencyObject& o) {
+        std::wstring s(winrt::get_class_name(o)); // class, then name: "Taskbar.Badge#BadgeControl"
+        if (auto fe = o.try_as<wux::FrameworkElement>()) s += L"#" + std::wstring(fe.Name());
+        return s.find(L"Badge") != std::wstring::npos || s.find(L"Overlay") != std::wstring::npos;
+    };
     wux::DependencyObject cur = img;
     for (int i = 0; i < 12 && cur; ++i) {
+        if (badgeLike(cur)) return nullptr;
         cur = wuxm::VisualTreeHelper::GetParent(cur);
         if (cur && IsTaskListButton(cur)) return cur.try_as<wux::UIElement>();
     }

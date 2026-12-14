@@ -153,6 +153,39 @@ inline std::wstring IcongerAppShortcut(const PinnedShortcut& sc)
     return ours;
 }
 
+// A shortcut to a Store app that names no icon file shows as a blank page on the taskbar
+// (the shell draws it fine everywhere else). So "the app's own icon" has to be a file too.
+inline bool NeedsOwnIconFile(const PinnedShortcut& sc)
+{
+    return !sc.packaged && sc.targetPath.empty() && sc.aumid.find(L'!') != std::wstring::npos;
+}
+
+inline const wchar_t* kOwnIconPrefix = L"own-";
+
+inline bool IsOwnIconFile(const std::wstring& path)
+{
+    const std::wstring own = IconsDir() + L"\\" + kOwnIconPrefix;
+    return _wcsnicmp(ExpandEnv(path).c_str(), own.c_str(), own.size()) == 0;
+}
+
+// Writes the Store app's current icon to an .ico. Empty if it can't. The logo comes from the
+// package first: after an app update the shell can hand out the blank page for it too.
+inline std::wstring WriteOwnIconFile(const std::wstring& aumid)
+{
+    std::wstring file = IconsDir() + L"\\" + kOwnIconPrefix + SafeFileName(aumid).substr(0, 60) + L".ico";
+    std::string error;
+    const std::wstring logo = AppLogoFile(aumid);
+    const std::wstring imported = logo.empty() ? L"" : ImportIconFile(logo, error);
+    if (!imported.empty() && MoveFileExW(imported.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING)) return file;
+    std::vector<Image> sizes;
+    for (int sz : { 256, 128, 64, 48, 32, 24, 16 }) {
+        Image img;
+        if (!LoadShellItemImage(AppsFolderPath(aumid), sz, img)) return {};
+        sizes.push_back(MakeSquareResized(img, sz));
+    }
+    return WriteIco(file, sizes) ? file : L"";
+}
+
 // Stable identity of a pin across reloads.
 inline std::wstring EntryKey(const PinnedShortcut& sc)
 {
