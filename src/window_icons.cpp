@@ -1,5 +1,6 @@
 #include "window_icons.h"
 #include "app_paths.h"
+#include <appmodel.h>
 #include <dwmapi.h>
 #include <propsys.h>
 #include <propkey.h>
@@ -67,6 +68,18 @@ std::wstring WindowExePath(HWND hwnd)
     return out;
 }
 
+bool WindowIsPackaged(HWND hwnd)
+{
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    HANDLE proc = pid ? OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid) : nullptr;
+    if (!proc) return false;
+    UINT32 len = 0;
+    const bool packaged = GetPackageFullName(proc, &len, nullptr) == ERROR_INSUFFICIENT_BUFFER;
+    CloseHandle(proc);
+    return packaged;
+}
+
 std::wstring ExeDisplayName(const std::wstring& exe)
 {
     DWORD dummy = 0, size = GetFileVersionInfoSizeW(exe.c_str(), &dummy);
@@ -102,7 +115,7 @@ std::vector<RunningApp> EnumerateTaskbarApps()
         std::wstring exe = WindowExePath(hwnd);
         if (exe.empty()) return TRUE; // e.g. a process running as administrator
         // Store apps are hosted by ApplicationFrameHost; their icon comes from the package
-        if (_wcsicmp(FileStem(exe).c_str(), L"ApplicationFrameHost") == 0) return TRUE;
+        if (_wcsicmp(FileStem(exe).c_str(), L"ApplicationFrameHost") == 0 || WindowIsPackaged(hwnd)) return TRUE;
         auto it = std::find_if(c.apps.begin(), c.apps.end(),
                                [&](const RunningApp& a) { return _wcsicmp(a.exe.c_str(), exe.c_str()) == 0; });
         if (it == c.apps.end()) {
@@ -301,6 +314,10 @@ void WindowIconKeeper::Apply(HWND hwnd)
 {
     if (!m_rules || !HasTaskbarButton(hwnd)) return;
     auto it = m_applied.find(hwnd);
+    // Packaged apps (e.g. Windows Terminal) get their taskbar identity from the package: a
+    // foreign app ID plus a relaunch command into WindowsApps (which can't be started
+    // directly) breaks their button and any pin made from it. Also stops older saved rules.
+    if (it == m_applied.end() && WindowIsPackaged(hwnd)) return;
     std::wstring exe = it != m_applied.end() ? it->second.exe : WindowExePath(hwnd);
     if (exe.empty()) return;
     const std::wstring* ico = m_rules->Get(exe);

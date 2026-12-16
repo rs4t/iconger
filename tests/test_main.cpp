@@ -554,10 +554,14 @@ static void TestWindowIcons()
         wchar_t self[MAX_PATH];
         GetModuleFileNameW(nullptr, self, MAX_PATH);
         CHECK(_wcsicmp(WindowExePath(hidden).c_str(), self) == 0);
+        CHECK(!WindowIsPackaged(hidden));
         DestroyWindow(hidden);
     }
     CHECK(!ExeDisplayName(ExpandEnv(L"%SystemRoot%\\System32\\notepad.exe")).empty());
-    for (const RunningApp& a : EnumerateTaskbarApps()) CHECK(!a.exe.empty() && !a.windows.empty());
+    // packaged apps (Windows Terminal, ...) are never offered: their taskbar identity is the package's
+    for (const RunningApp& a : EnumerateTaskbarApps())
+        CHECK(!a.exe.empty() && !a.windows.empty() && !WindowIsPackaged(a.windows[0]) &&
+              a.exe.find(L"\\WindowsApps\\") == std::wstring::npos);
 }
 
 static void TestSetupFile()

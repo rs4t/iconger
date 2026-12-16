@@ -30,6 +30,10 @@ bool HasTaskbarButton(HWND hwnd);
 /// Full path of the program that owns the window, or empty.
 std::wstring WindowExePath(HWND hwnd);
 
+/// True if the window's process runs with package identity (Store/MSIX apps like Windows
+/// Terminal), whose taskbar identity must not be changed.
+bool WindowIsPackaged(HWND hwnd);
+
 /// The program's FileDescription ("Discord"), or its file name without .exe.
 std::wstring ExeDisplayName(const std::wstring& exe);
 
