@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     # after a release run: only when it succeeded
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     steps:
@@ -44,5 +44,14 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      # The artifact list can lag a few seconds behind the upload, so the first deploy may
+      # find nothing (actions/deploy-pages#451). Retry here: re-running the job would upload
+      # a second artifact and fail on "Multiple artifacts" instead.
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
