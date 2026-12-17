@@ -187,10 +187,10 @@ void App::DrawSettingsPage()
     EndGroupCard();
     group.reset();
 
-    // ---- Experimental ----
+    // ---- Taskbar ----
     group.emplace(n++, 18.0f);
-    GroupLabel("Experimental", true);
-    BeginGroupCard("##experimental", maxW, true);
+    GroupLabel("Taskbar");
+    BeginGroupCard("##taskbar", maxW);
     {
         bool on = m_settings.unpinnedIcons;
         Row(true, "Custom icons for apps that aren't pinned",
@@ -206,7 +206,7 @@ void App::DrawSettingsPage()
             "page. Iconger keeps running in the background.",
             toggleW, toggleH, [&] { if (ui::Toggle("##accent", &on)) SetAccentTint(on); });
     }
-    if (m_settings.unpinnedIcons) {
+    if (m_settings.unpinnedIcons || m_settings.windowIcons) {
         bool startup = m_startsWithWindows;
         Row(false, "Start with Windows", "Starts Iconger in the background when you sign in, so these icons are back after a restart.",
             toggleW, toggleH, [&] {
@@ -225,6 +225,20 @@ void App::DrawSettingsPage()
             ImGui::PopTextWrapPos();
             ImGui::Dummy(ImVec2(0, S(12)));
         }
+    }
+    EndGroupCard();
+    group.reset();
+
+    // ---- Experimental ----
+    group.emplace(n++, 18.0f);
+    GroupLabel("Experimental", true);
+    BeginGroupCard("##experimental", maxW, true);
+    {
+        bool on = m_settings.windowIcons;
+        Row(true, "Custom icons on open windows too",
+            "Pinned apps show their new icon on their windows as well: in the title bar, in Alt+Tab, and on "
+            "taskbar buttons that aren't combined (\"Never combine\", or taskbar mods). Iconger keeps running in the background.",
+            toggleW, toggleH, [&] { if (ui::Toggle("##windowicons", &on)) SetWindowIcons(on); });
     }
     EndGroupCard();
     group.reset();
@@ -334,14 +348,14 @@ void App::DrawSettingsPage()
     ImGui::PushStyleColor(ImGuiCol_Text, textMuted);
     ImGui::TextUnformatted("F5 reload  \xC2\xB7  Ctrl+O browse  \xC2\xB7  Ctrl+S apply  \xC2\xB7  Esc close");
     ImGui::PopStyleColor();
-    if (m_settings.unpinnedIcons) {
+    if (m_settings.unpinnedIcons || m_settings.windowIcons) {
         const char* quit = "Quit Iconger completely";
         ImGui::SameLine(fx + maxW - ImGui::CalcTextSize(quit).x);
         ImGui::SetCursorPosY(fy);
         ImGui::PushStyleColor(ImGuiCol_TextLink, danger);
         if (ImGui::TextLink(quit)) m_quit = true; // custom icons of unpinned apps go back to normal until Iconger runs again
         ImGui::PopStyleColor();
-        ui::Tooltip("Stops Iconger, including in the background. Apps that aren't pinned get their own icons back "
+        ui::Tooltip("Stops Iconger, including in the background. Open windows get their own icons back "
                     "until Iconger runs again.");
     }
     ImGui::PopFont();

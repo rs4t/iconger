@@ -255,7 +255,7 @@ void App::DrawSidebar(float width)
     const float actionW = (inner - S(12)) / 3;
     const float actionsY = bottom - S(14) - btn, statusY = actionsY - S(6) - S(30);
 
-    // "6 custom icons": a few of them, and how many are experimental. Opens Restore.
+    // "6 custom icons": a few of them, and how many need Iconger running. Opens Restore.
     std::vector<const Texture*> icons;
     for (const Entry& e : m_entries)
         if (IsCustomized(e) && icons.size() < 5 && e.icon) icons.push_back(&e.icon);
@@ -289,7 +289,7 @@ void App::DrawSidebar(float width)
             ImGui::PushFont(nullptr, fontSmall);
             const float ly = p.y + S(59), fh = ImGui::GetFontSize();
             dl->AddCircleFilled(ImVec2(p.x + S(15), ly + fh * 0.5f + S(1)), S(3), violet);
-            std::string exp = std::to_string(experimental) + " experimental";
+            std::string exp = std::to_string(experimental) + " while Iconger runs";
             dl->AddText(ImVec2(p.x + S(24), ly), textSecondary, exp.c_str());
             ImGui::PopFont();
         }
@@ -467,8 +467,8 @@ void App::DrawModals()
         ImGui::SameLine(0, S(14));
         ImGui::BeginGroup();
         ImGui::PushTextWrapPos(RightEdge());
-        ui::Heading("Turn on an experimental feature?",
-                    "Apps that aren't pinned can get a custom icon too, but this is still experimental.");
+        ui::Heading("Turn on icons for apps that aren't pinned?",
+                    "Apps that aren't pinned can get a custom icon too. It's off until you turn it on.");
         ImGui::PopTextWrapPos();
         ImGui::EndGroup();
         ImGui::Dummy(ImVec2(0, S(2)));
@@ -532,8 +532,8 @@ void App::DrawModals()
         if (m_importNeedsFeature) {
             ImGui::PushTextWrapPos(RightEdge());
             ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-            ImGui::TextWrapped("Icons for apps that aren't pinned were imported too. They're used once you turn on the "
-                               "experimental feature in Settings.");
+            ImGui::TextWrapped("Icons for apps that aren't pinned were imported too. They're used once you turn on "
+                               "\"Custom icons for apps that aren't pinned\" in Settings.");
             ImGui::PopStyleColor();
             ImGui::PopTextWrapPos();
         }

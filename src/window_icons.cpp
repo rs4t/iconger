@@ -312,7 +312,7 @@ const WindowIconKeeper::Icons* WindowIconKeeper::IconsFor(const std::wstring& ic
 
 void WindowIconKeeper::Apply(HWND hwnd)
 {
-    if (!m_rules || !HasTaskbarButton(hwnd)) return;
+    if (!HasTaskbarButton(hwnd)) return;
     auto it = m_applied.find(hwnd);
     // Packaged apps (e.g. Windows Terminal) get their taskbar identity from the package: a
     // foreign app ID plus a relaunch command into WindowsApps (which can't be started
@@ -320,15 +320,20 @@ void WindowIconKeeper::Apply(HWND hwnd)
     if (it == m_applied.end() && WindowIsPackaged(hwnd)) return;
     std::wstring exe = it != m_applied.end() ? it->second.exe : WindowExePath(hwnd);
     if (exe.empty()) return;
-    const std::wstring* ico = m_rules->Get(exe);
-    if (!ico) return;
+    const std::wstring* ico = m_rules ? m_rules->Get(exe) : nullptr;
+    const bool iconOnly = !ico; // a pinned app: the pin's identity must stay
+    if (!ico) {
+        auto p = m_pinned.find(WindowIconRules::Key(exe));
+        if (p == m_pinned.end()) return;
+        ico = &p->second;
+    }
     const Icons* ic = IconsFor(*ico, GetDpiForWindow(hwnd));
     if (!ic) return;
     const std::wstring appId = AppIdFor(exe, *ico);
     Identity current;
     const bool haveIdentity = ReadIdentity(hwnd, current);
     if (it != m_applied.end() && it->second.bigIcon == ic->bigIcon && CurrentIcon(hwnd, ICON_BIG) == ic->bigIcon &&
-        (!haveIdentity || current.id == appId))
+        (iconOnly || !haveIdentity || current.id == appId))
         return; // still ours
 
     Applied a;
@@ -365,7 +370,9 @@ void WindowIconKeeper::Apply(HWND hwnd)
     a.bigIcon = ic->bigIcon;
     a.smallIcon = ic->smallIcon;
     // the taskbar button: give the window an identity of its own that carries the icon
-    if (haveIdentity && current.id != appId) {
+    if (iconOnly) {
+        // (an ungrouped button shows the window icon set above)
+    } else if (haveIdentity && current.id != appId) {
         Identity ours;
         ours.id = appId;
         ours.icon = *ico + L",0";
@@ -380,11 +387,21 @@ void WindowIconKeeper::Apply(HWND hwnd)
 
 void WindowIconKeeper::ApplyAll()
 {
-    if (!m_rules || m_rules->All().empty()) return;
+    if ((!m_rules || m_rules->All().empty()) && m_pinned.empty()) return;
     EnumWindows([](HWND hwnd, LPARAM lp) -> BOOL {
         reinterpret_cast<WindowIconKeeper*>(lp)->Apply(hwnd);
         return TRUE;
     }, reinterpret_cast<LPARAM>(this));
+}
+
+void WindowIconKeeper::SetPinnedIcons(std::map<std::wstring, std::wstring> icons)
+{
+    for (const auto& [exe, ico] : m_pinned) {
+        auto now = icons.find(exe);
+        if (now == icons.end() || now->second != ico) RestoreApp(exe); // gone or changed (re-applied below)
+    }
+    m_pinned = std::move(icons);
+    if (m_hook) ApplyAll();
 }
 
 void WindowIconKeeper::RestoreApp(const std::wstring& exe)

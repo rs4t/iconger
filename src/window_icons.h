@@ -57,7 +57,13 @@ private:
 class WindowIconKeeper {
 public:
     ~WindowIconKeeper() { Stop(); }
+    /// `rules` may be null (only pinned apps' window icons, see SetPinnedIcons).
     void Start(const WindowIconRules* rules);
+    /// Pinned apps with a custom icon: lower-case exe -> .ico. Only their window icon is
+    /// set (ungrouped taskbar buttons, title bar, Alt+Tab); their app identity stays, so
+    /// the windows keep grouping with the pin. Windows of apps that left the list get
+    /// their own icon back.
+    void SetPinnedIcons(std::map<std::wstring, std::wstring> icons);
     /// Put every original icon back and stop watching.
     void Stop();
     bool Running() const { return m_hook != nullptr; }
@@ -96,6 +102,7 @@ private:
     static void CALLBACK OnWinEvent(HWINEVENTHOOK, DWORD, HWND, LONG, LONG, DWORD, DWORD);
 
     const WindowIconRules* m_rules = nullptr;
+    std::map<std::wstring, std::wstring> m_pinned;
     HWINEVENTHOOK m_hook = nullptr;
     std::map<HWND, Applied> m_applied;
     std::map<std::wstring, Icons> m_icons; // "<ico>|<dpi>" -> loaded icons, owned

@@ -114,7 +114,7 @@ void App::DrawRestorePage()
         r.now = &OriginalIcon(L"now:" + exe + L"|" + ico, ico, 0); // keyed by the icon file, so a new icon shows
         r.orig = &OriginalIcon(L"run:" + exe, exe, 0);
         r.sub = m_settings.unpinnedIcons ? "Not pinned: applied while Iconger runs"
-                                         : "Not pinned: paused (the experimental feature is off)";
+                                         : "Not pinned: paused (turned off in Settings)";
         rows.push_back(std::move(r));
     }
     if (start) {

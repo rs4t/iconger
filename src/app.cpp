@@ -41,7 +41,7 @@ void App::Init(HWND hwnd, float dpiScale)
 
     // EXPERIMENTAL: icons for running apps that aren't pinned
     m_startsWithWindows = StartsWithWindows();
-    if (m_settings.unpinnedIcons) m_keeper.Start(&m_winRules);
+    UpdateKeeper();
     // keep the login entry pointing at this exe (it may have been moved)
     if (KeepsRunningInBackground() && m_startsWithWindows) SetStartWithWindows(true, ExePath());
     RemoveOldStartButtonPicture(); // 0.13.0 showed a picture; now the icon is recoloured
@@ -147,16 +147,51 @@ void App::SetUnpinnedIcons(bool enable)
 {
     m_settings.unpinnedIcons = enable;
     m_settings.Save();
-    if (enable) {
-        m_keeper.Start(&m_winRules);
-        // starts with Windows by default, so icons are back after a restart
-        m_startsWithWindows = SetStartWithWindows(true, ExePath());
-    } else {
-        m_keeper.Stop(); // every changed window gets its own icon back
-        UpdateStartWithWindows();
-    }
+    UpdateKeeper();
+    // starts with Windows by default, so icons are back after a restart
+    if (enable) m_startsWithWindows = SetStartWithWindows(true, ExePath());
+    else UpdateStartWithWindows();
     for (auto& e : m_entries)
         if (e.sc.running) ReloadEntry(e);
+}
+
+// EXPERIMENTAL: pinned apps' windows get the pin's custom icon too. Ungrouped taskbar buttons
+// ("never combine", or taskbar mods) show the window's icon, not the pin's (issue #3).
+void App::SetWindowIcons(bool enable)
+{
+    m_settings.windowIcons = enable;
+    m_settings.Save();
+    UpdateKeeper();
+    if (enable) m_startsWithWindows = SetStartWithWindows(true, ExePath());
+    else UpdateStartWithWindows();
+}
+
+void App::UpdateKeeper()
+{
+    if (!m_settings.unpinnedIcons && !m_settings.windowIcons) {
+        m_keeper.Stop(); // every changed window gets its own icon back
+        return;
+    }
+    if (!m_settings.unpinnedIcons) // windows changed for apps that aren't pinned go back
+        for (const auto& kv : m_winRules.All()) m_keeper.RestoreApp(kv.first);
+    SyncPinnedWindowIcons();
+    m_keeper.Start(m_settings.unpinnedIcons ? &m_winRules : nullptr);
+}
+
+void App::SyncPinnedWindowIcons()
+{
+    std::map<std::wstring, std::wstring> icons;
+    for (const auto& e : m_entries) {
+        if (!m_settings.windowIcons) break;
+        const PinnedShortcut& sc = e.sc;
+        if (sc.running || sc.packaged || sc.startButton || !sc.onTaskbar || !IsCustomized(e)) continue;
+        const std::wstring ico = ExpandEnv(sc.iconPath);
+        // shortcut: matched by the pin's target, so launcher pins (Update.exe --processStart ...)
+        // don't reach the app's own process; match by AppUserModelID if those come up
+        if (LowerExt(sc.targetPath) == L".exe" && LowerExt(ico) == L".ico")
+            icons[WindowIconRules::Key(sc.targetPath)] = ico;
+    }
+    m_keeper.SetPinnedIcons(std::move(icons));
 }
 
 // EXPERIMENTAL: app icons and the Start button follow Windows' accent colour (via the helper in Explorer).
@@ -324,6 +359,7 @@ void App::Reload()
     if (backupChanged) m_backup.Save();
     if (healed) SignalIconChange();
     AddRunningApps();
+    SyncPinnedWindowIcons();
     m_editing = -1;
     if (!keepLnk.empty()) {
         for (int i = 0; i < (int)m_entries.size(); ++i)
@@ -345,6 +381,7 @@ void App::ReloadEntry(Entry& e)
     }
     e.icon = LoadEntryIcon(e.sc, S(40));
     if (m_editing >= 0 && &m_entries[m_editing] == &e) m_editingPreview = LoadEntryIcon(e.sc, S(96));
+    if (!e.sc.running && !e.sc.startButton) SyncPinnedWindowIcons();
 }
 
 bool App::IsCustomized(const Entry& e) const

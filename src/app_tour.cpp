@@ -16,7 +16,7 @@ struct TourStep {
 const TourStep kSteps[] = {
     { 0, "This is your taskbar",
       "Every app you've pinned, in the same order as on your real taskbar. Apps with a purple dot are running "
-      "but not pinned: changing those is experimental." },
+      "but not pinned: Iconger can change those too." },
     { 1, "Pick a new icon",
       "The app's own icons, about 40,000 from icon libraries, or your own files. Click one to preview it." },
     { 2, "Preview, tweak, apply",

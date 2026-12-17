@@ -82,7 +82,7 @@ void App::DrawPinnedPage()
             ImGui::PopStyleColor();
         }
         if (anyRunning) {
-            const char* legend = "Not pinned (experimental)";
+            const char* legend = "Not pinned";
             float tw = ImGui::CalcTextSize(legend).x, dot = S(8);
             ImGui::SameLine(x0 + avail - tw);
             ImGui::SetCursorPosY(lineY);
@@ -343,8 +343,8 @@ void App::DrawTaskbarStrip(float width)
             ImGui::PopFont();
             ImGui::PushFont(nullptr, fontSmall);
             if (IsCustomized(e)) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(success), ICON_CHECK " Custom icon");
-            if (e.sc.running) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Not pinned (experimental)");
-            if (e.sc.startButton) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Start button (experimental)");
+            if (e.sc.running) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Not pinned");
+            if (e.sc.startButton) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Start button");
             ImGui::PopFont();
             ImGui::EndTooltip();
             ImGui::PopStyleVar();

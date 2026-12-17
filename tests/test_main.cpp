@@ -555,6 +555,28 @@ static void TestWindowIcons()
         GetModuleFileNameW(nullptr, self, MAX_PATH);
         CHECK(_wcsicmp(WindowExePath(hidden).c_str(), self) == 0);
         CHECK(!WindowIsPackaged(hidden));
+
+        // a pinned app's window gets the pin's icon but keeps its own app identity (so it stays
+        // grouped with the pin), and gets its own icon back once the pin leaves the list
+        ShowWindow(hidden, SW_SHOWMINNOACTIVE);
+        if (!RunningOnWine() && HasTaskbarButton(hidden)) {
+            Image px;
+            px.w = px.h = 32;
+            px.rgba.assign(32 * 32 * 4, 200);
+            const std::wstring ico = g_tmp + L"\\pinned.ico";
+            CHECK(WriteIco(ico, { px }));
+            HICON own = (HICON)SendMessageW(hidden, WM_GETICON, ICON_BIG, 0);
+            WindowIconKeeper keeper;
+            keeper.Start(nullptr);
+            keeper.SetPinnedIcons({ { WindowIconRules::Key(self), ico } });
+            HICON set = (HICON)SendMessageW(hidden, WM_GETICON, ICON_BIG, 0);
+            CHECK(set != nullptr && set != own);
+            WindowIconKeeper::Identity id;
+            CHECK(WindowIconKeeper::ReadIdentity(hidden, id) && id.id.empty());
+            keeper.SetPinnedIcons({});
+            CHECK((HICON)SendMessageW(hidden, WM_GETICON, ICON_BIG, 0) == own);
+            keeper.Stop();
+        }
         DestroyWindow(hidden);
     }
     CHECK(!ExeDisplayName(ExpandEnv(L"%SystemRoot%\\System32\\notepad.exe")).empty());

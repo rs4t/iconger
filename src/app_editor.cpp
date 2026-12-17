@@ -66,13 +66,13 @@ void App::DrawPreviewCard()
     ImGui::TextUnformatted(U8(e.sc.displayName).c_str());
     ImGui::PopFont();
     if (e.sc.running) {
-        // a short note instead of a badge: what "experimental" means for this app
+        // a short note instead of a badge: how this app gets its icon
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(6));
         ImGui::PushFont(fonts.semibold, fontSmall);
         ImVec2 dp = ImGui::GetCursorScreenPos();
         ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(dp.x + S(4), dp.y + ImGui::GetFontSize() * 0.5f + S(1)), S(4), violet);
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + S(14));
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Not pinned · experimental");
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Not pinned");
         ImGui::PopFont();
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(8));
         ImGui::PushFont(nullptr, fontSmall);
@@ -87,7 +87,7 @@ void App::DrawPreviewCard()
         ImVec2 dp = ImGui::GetCursorScreenPos();
         ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(dp.x + S(4), dp.y + ImGui::GetFontSize() * 0.5f + S(1)), S(4), violet);
         ImGui::SetCursorPosX(ImGui::GetCursorPosX() + S(14));
-        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Start button · experimental");
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(violet), "Start button");
         ImGui::PopFont();
         ImGui::SetCursorPosY(ImGui::GetCursorPosY() - S(8));
         ImGui::PushFont(nullptr, fontSmall);
@@ -216,7 +216,7 @@ void App::DrawPreviewCard()
     if (e.sc.startButton) {
         row("STATUS", "Windows 11 Start button");
         ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-        ImGui::TextWrapped("Experimental: Iconger recolours the icon Windows draws, while it runs. Windows itself "
+        ImGui::TextWrapped("Iconger recolours the icon Windows draws, while it runs. Windows itself "
                            "isn't changed; restarting Explorer without Iconger brings the original colours back.");
         ImGui::PopStyleColor();
         ui::EndCard();
@@ -237,7 +237,7 @@ void App::DrawPreviewCard()
         ImGui::PopStyleColor();
     } else if (e.sc.running) {
         ImGui::PushStyleColor(ImGuiCol_Text, textSecondary);
-        ImGui::TextWrapped("Experimental: the new icon shows on this app's taskbar button, title bar and Alt+Tab while "
+        ImGui::TextWrapped("The new icon shows on this app's taskbar button, title bar and Alt+Tab while "
                            "Iconger runs. The program itself isn't changed.");
         ImGui::PopStyleColor();
         if (ui::Button("Show program in Explorer", ICON_EXTERNAL, ui::ButtonKind::Secondary, ImVec2(-1, 0)))
