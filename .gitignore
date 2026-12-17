@@ -31,3 +31,6 @@ Thumbs.db
 
 # Local Claude Code tooling (not part of Iconger)
 .claude/
+
+# Local planning notes (not part of Iconger)
+docs/
