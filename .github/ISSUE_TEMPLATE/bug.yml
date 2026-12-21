@@ -14,12 +14,11 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
+      description: Optional, but really useful. If I can make the bug happen on my PC, I can usually fix it fast.
       placeholder: |
         1. Open Iconger
         2. Click ...
         3. ...
-    validations:
-      required: true
   - type: input
     id: version
     attributes:
@@ -32,12 +31,10 @@ body:
     id: windows
     attributes:
       label: Windows version
-      description: Press Win+R, type `winver`, press Enter.
+      description: Optional, but sometimes it's what explains the bug. Press Win+R, type `winver`, press Enter.
       placeholder: "Windows 11 24H2 (build 26100)"
-    validations:
-      required: true
   - type: textarea
     id: screenshots
     attributes:
-      label: Screenshots
-      description: Optional. Drag images in here.
+      label: Screenshots or videos
+      description: Optional, but they help a huge amount. Drag images or a short screen recording in here.
