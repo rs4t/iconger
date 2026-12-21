@@ -149,6 +149,7 @@ private:
     void DrawTintPopup();                                    // Pinned page: All / Chosen apps, strength
     bool RefreshRunningApps(); // true if the list changed
     void AddRunningApps();
+    bool IsPinned(const RunningApp& app) const;
     void RecycleLeftovers();
     void RequestRestart();
     void StartRestart();

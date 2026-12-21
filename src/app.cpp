@@ -180,6 +180,10 @@ void App::UpdateKeeper()
 
 void App::SyncPinnedWindowIcons()
 {
+    std::vector<std::wstring> ids;
+    for (const auto& e : m_entries)
+        if (!e.sc.appId.empty()) ids.push_back(e.sc.appId);
+    m_keeper.SetPinnedAppIds(ids);
     std::map<std::wstring, std::wstring> icons;
     for (const auto& e : m_entries) {
         if (!m_settings.windowIcons) break;
@@ -215,12 +219,20 @@ void App::SetAccentTint(bool enable)
 
 // Running apps with a taskbar button that aren't pinned (listed even while the
 // experimental feature is off, so clicking one can offer to turn it on).
+// Grouped under a pin on the taskbar. The app ID catches pins whose target isn't the running
+// exe: launchers (Discord's Update.exe), a shortcut to another copy of the app (issue #5).
+bool App::IsPinned(const RunningApp& app) const
+{
+    return std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry& e) {
+        return !e.sc.running && e.sc.onTaskbar &&
+               (_wcsicmp(e.sc.targetPath.c_str(), app.exe.c_str()) == 0 ||
+                (!app.appId.empty() && _wcsicmp(e.sc.appId.c_str(), app.appId.c_str()) == 0)); });
+}
+
 void App::AddRunningApps()
 {
     for (const RunningApp& app : EnumerateTaskbarApps()) {
-        bool pinned = std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry& e) {
-            return !e.sc.running && e.sc.onTaskbar && _wcsicmp(e.sc.targetPath.c_str(), app.exe.c_str()) == 0; });
-        if (pinned) continue;
+        if (IsPinned(app)) continue;
         Entry e;
         e.sc.running = true;
         e.sc.displayName = app.name;
@@ -235,14 +247,10 @@ bool App::RefreshRunningApps()
 {
     if (m_editing >= 0) return false; // indexes must stay put while an app is open
     std::vector<std::wstring> now, shown;
-    for (const RunningApp& app : EnumerateTaskbarApps()) now.push_back(WindowIconRules::Key(app.exe));
+    for (const RunningApp& app : EnumerateTaskbarApps())
+        if (!IsPinned(app)) now.push_back(WindowIconRules::Key(app.exe)); // pinned ones are listed as pins
     for (const auto& e : m_entries)
         if (e.sc.running) shown.push_back(WindowIconRules::Key(e.sc.targetPath));
-    // apps that are pinned are listed as pins, not here
-    now.erase(std::remove_if(now.begin(), now.end(), [&](const std::wstring& exe) {
-        return std::any_of(m_entries.begin(), m_entries.end(), [&](const Entry& e) {
-            return !e.sc.running && e.sc.onTaskbar && WindowIconRules::Key(e.sc.targetPath) == exe; });
-    }), now.end());
     std::sort(now.begin(), now.end());
     std::sort(shown.begin(), shown.end());
     if (now == shown) return false;
@@ -351,6 +359,7 @@ void App::Reload()
             std::wstring own = WriteOwnIconFile(sc.aumid);
             if (!own.empty() && SetShortcutIcon(sc.lnkPath, own, 0)) { sc.iconPath = own; healed = true; }
         }
+        if (sc.onTaskbar) sc.appId = sc.packaged ? sc.aumid : TaskbarAppIdForShortcut(sc.lnkPath);
         Entry e;
         e.sc = std::move(sc);
         e.icon = LoadEntryIcon(e.sc, S(40));

@@ -6,6 +6,7 @@
 #include <propkey.h>
 #include <propvarutil.h>
 #include <shellapi.h>
+#include <shobjidl.h>
 #include <wrl/client.h>
 #include <algorithm>
 #include <cwchar>
@@ -122,6 +123,7 @@ std::vector<RunningApp> EnumerateTaskbarApps()
             RunningApp a;
             a.exe = exe;
             a.name = ExeDisplayName(exe);
+            a.appId = TaskbarAppIdForProcess(pid);
             c.apps.push_back(std::move(a));
             it = c.apps.end() - 1;
         }
@@ -133,6 +135,61 @@ std::vector<RunningApp> EnumerateTaskbarApps()
                                b.name.c_str(), -1, nullptr, nullptr, 0) == CSTR_LESS_THAN;
     });
     return ctx.apps;
+}
+
+// ============================================================================
+// Taskbar app IDs
+// ============================================================================
+
+namespace {
+
+// Explorer's app ID resolver: undocumented, same layout since Windows 8. Only the first
+// four methods are declared; nothing past them is called.
+MIDL_INTERFACE("DE25675A-72DE-44b4-9373-05170450C140")
+IApplicationResolver8 : public IUnknown {
+    virtual HRESULT STDMETHODCALLTYPE GetAppIDForShortcut(IShellItem* item, PWSTR* id) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAppIDForShortcutObject(IShellLinkW* link, IShellItem* item, PWSTR* id) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAppIDForWindow(HWND hwnd, PWSTR* id, BOOL* pinningPrevented,
+                                                        BOOL* explicitId, BOOL* embeddedShortcutValid) = 0;
+    virtual HRESULT STDMETHODCALLTYPE GetAppIDForProcess(DWORD pid, PWSTR* id, BOOL* pinningPrevented,
+                                                         BOOL* explicitId, BOOL* embeddedShortcutValid) = 0;
+};
+const CLSID kApplicationResolver = { 0x660b90c8, 0x73a9, 0x4b58, { 0x8c, 0xae, 0x35, 0x5b, 0x7f, 0x55, 0x34, 0x1b } };
+
+Microsoft::WRL::ComPtr<IApplicationResolver8> Resolver()
+{
+    Microsoft::WRL::ComPtr<IApplicationResolver8> r;
+    CoCreateInstance(kApplicationResolver, nullptr, CLSCTX_INPROC_SERVER, __uuidof(IApplicationResolver8), &r);
+    return r;
+}
+
+std::wstring TakeString(HRESULT hr, PWSTR s)
+{
+    std::wstring out = SUCCEEDED(hr) && s ? s : L"";
+    CoTaskMemFree(s);
+    return out;
+}
+
+} // namespace
+
+std::wstring TaskbarAppIdForProcess(DWORD pid)
+{
+    auto r = Resolver();
+    if (!r) return L"";
+    PWSTR id = nullptr;
+    BOOL a, b, c;
+    const HRESULT hr = r->GetAppIDForProcess(pid, &id, &a, &b, &c); // before TakeString copies `id`
+    return TakeString(hr, id);
+}
+
+std::wstring TaskbarAppIdForShortcut(const std::wstring& lnkPath)
+{
+    auto r = Resolver();
+    Microsoft::WRL::ComPtr<IShellItem> item;
+    if (!r || FAILED(SHCreateItemFromParsingName(lnkPath.c_str(), nullptr, IID_PPV_ARGS(&item)))) return L"";
+    PWSTR id = nullptr;
+    const HRESULT hr = r->GetAppIDForShortcut(item.Get(), &id);
+    return TakeString(hr, id);
 }
 
 // ============================================================================
@@ -321,6 +378,7 @@ void WindowIconKeeper::Apply(HWND hwnd)
     std::wstring exe = it != m_applied.end() ? it->second.exe : WindowExePath(hwnd);
     if (exe.empty()) return;
     const std::wstring* ico = m_rules ? m_rules->Get(exe) : nullptr;
+    if (ico && IsPinnedProcess(hwnd)) ico = nullptr; // a rule made while it wasn't pinned
     const bool iconOnly = !ico; // a pinned app: the pin's identity must stay
     if (!ico) {
         auto p = m_pinned.find(WindowIconRules::Key(exe));
@@ -401,6 +459,28 @@ void WindowIconKeeper::SetPinnedIcons(std::map<std::wstring, std::wstring> icons
         if (now == icons.end() || now->second != ico) RestoreApp(exe); // gone or changed (re-applied below)
     }
     m_pinned = std::move(icons);
+    if (m_hook) ApplyAll();
+}
+
+bool WindowIconKeeper::IsPinnedProcess(HWND hwnd) const
+{
+    if (m_pinnedIds.empty()) return false;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    const std::wstring id = Lower(TaskbarAppIdForProcess(pid));
+    return !id.empty() && std::find(m_pinnedIds.begin(), m_pinnedIds.end(), id) != m_pinnedIds.end();
+}
+
+void WindowIconKeeper::SetPinnedAppIds(const std::vector<std::wstring>& ids)
+{
+    m_pinnedIds.clear();
+    for (const auto& id : ids) m_pinnedIds.push_back(Lower(id));
+    // windows a rule gave an identity of their own while their app wasn't seen as pinned
+    for (auto it = m_applied.begin(); it != m_applied.end();) {
+        if (it->second.appId.empty() || !IsPinnedProcess(it->first)) { ++it; continue; }
+        RestoreWindow(it->first, it->second);
+        it = m_applied.erase(it);
+    }
     if (m_hook) ApplyAll();
 }
 

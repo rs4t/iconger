@@ -11,6 +11,7 @@ struct PinnedShortcut {
     int          iconIndex = 0;
     bool         onTaskbar = true; // false = leftover file from an earlier pin; editing it does nothing
     std::wstring aumid;        // AppUserModelID: set on shortcuts to packaged apps
+    std::wstring appId;        // what the taskbar groups windows under this pin by (set by App, live pins only)
     bool         packaged = false; // pinned Store/MSIX app with no .lnk (lnkPath empty)
     bool         running = false;  // EXPERIMENTAL: running app that isn't pinned (lnkPath empty,
                                    // targetPath = the program, iconPath = its custom icon if any)

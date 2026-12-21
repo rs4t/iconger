@@ -19,7 +19,17 @@ struct RunningApp {
     std::wstring name;          // "Discord" (the exe's description), else the file name
     std::vector<HWND> windows;
     bool packaged = false;      // Store app hosted by ApplicationFrameHost: can't be changed this way
+    std::wstring appId;         // what the taskbar groups it by (see TaskbarAppIdForProcess)
 };
+
+/// The app ID the taskbar groups a process's windows by, asked from Explorer's own resolver:
+/// the ID the app set for itself (Discord, Velopack apps), else one made from its exe path.
+/// Ignores IDs set on single windows (so Iconger's own window IDs don't count). Empty on failure.
+std::wstring TaskbarAppIdForProcess(DWORD pid);
+
+/// The app ID of the program a shortcut launches, the same way. Windows grouped under a pin
+/// have the pin's ID, even when the shortcut's target path isn't the running exe.
+std::wstring TaskbarAppIdForShortcut(const std::wstring& lnkPath);
 
 /// Apps with a taskbar button right now, grouped by program, excluding Iconger itself.
 std::vector<RunningApp> EnumerateTaskbarApps();
@@ -64,6 +74,10 @@ public:
     /// the windows keep grouping with the pin. Windows of apps that left the list get
     /// their own icon back.
     void SetPinnedIcons(std::map<std::wstring, std::wstring> icons);
+    /// App IDs of the pins (any case). Rules never change the identity of a window whose
+    /// app is pinned: that would split it off its pin (issue #5). Windows already changed
+    /// get their own identity back.
+    void SetPinnedAppIds(const std::vector<std::wstring>& ids);
     /// Put every original icon back and stop watching.
     void Stop();
     bool Running() const { return m_hook != nullptr; }
@@ -103,6 +117,8 @@ private:
 
     const WindowIconRules* m_rules = nullptr;
     std::map<std::wstring, std::wstring> m_pinned;
+    std::vector<std::wstring> m_pinnedIds; // lower case
+    bool IsPinnedProcess(HWND hwnd) const;
     HWINEVENTHOOK m_hook = nullptr;
     std::map<HWND, Applied> m_applied;
     std::map<std::wstring, Icons> m_icons; // "<ico>|<dpi>" -> loaded icons, owned

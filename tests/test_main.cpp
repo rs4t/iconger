@@ -226,6 +226,9 @@ static void TestPackagedApps()
     PinnedShortcut sc;
     CHECK(ReadShortcut(lnk, sc));
     CHECK(sc.aumid == settings);            // groups with the running app on the taskbar
+    // the taskbar's own resolver gives the shortcut's ID, whatever its target path (issue #5)
+    if (!RunningOnWine()) CHECK(_wcsicmp(TaskbarAppIdForShortcut(lnk).c_str(), settings.c_str()) == 0);
+    if (!RunningOnWine()) CHECK(!TaskbarAppIdForProcess(GetCurrentProcessId()).empty());
     CHECK(sc.iconIndex == 21 && _wcsicmp(ExpandEnv(sc.iconPath).c_str(), ico.c_str()) == 0);
     Image img;
     CHECK(LoadShellItemImage(AppsFolderPath(settings), 64, img) && HasOpaquePixel(img));
